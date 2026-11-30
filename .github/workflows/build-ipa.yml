@@ -1,0 +1,58 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for device (unsigned)
+        run: |
+          xcodebuild \
+            -project PassatKey.xcodeproj \
+            -scheme PassatKey \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=NO
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP=build/Build/Products/Release-iphoneos/PassatKey.app
+          test -d "$APP"
+          ls -lh "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry PassatKey-unsigned.ipa Payload
+          ls -lh PassatKey-unsigned.ipa
+          unzip -l PassatKey-unsigned.ipa | head -12
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: passatkey-unsigned-ipa
+          path: PassatKey-unsigned.ipa
+          retention-days: 90
