@@ -216,7 +216,7 @@ final class CarSceneController {
         addMirrors()
     }
 
-    private func material(_ color: UIColor, metal: CGFloat, rough: CGFloat, model: SCNLightingModel = .physicallyBased) -> SCNMaterial {
+    private func material(_ color: UIColor, metal: CGFloat, rough: CGFloat, model: SCNMaterial.LightingModel = .physicallyBased) -> SCNMaterial {
         let mat = SCNMaterial()
         mat.lightingModel = model
         mat.diffuse.contents = color
