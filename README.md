@@ -1,11 +1,22 @@
-# PassatKey（上汽大众 · 帕萨特车控骨架）
+# PassatKey（上汽大众 · 帕萨特车控）
+
+[![下载 PassatKey IPA](https://img.shields.io/badge/Download-PassatKey%20IPA-2f81f7?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/popstar9527/passatkey/releases/latest)
 
 一个可以直接出**未签名 IPA** 的 SwiftUI iOS 工程，用来做上汽大众 / 帕萨特（同平台朗逸、途观同理）的第三方远程车控。
+
+## 下载安装
+
+- **最新包（0.5.0）**：[PassatKey-0.5.0-unsigned.ipa](https://github.com/popstar9527/passatkey/releases/download/v0.5.0/PassatKey-0.5.0-unsigned.ipa)
+- **所有历史版本**：[Releases 页面](https://github.com/popstar9527/passatkey/releases)
+- 包是**未签名**的，用 Sideloadly / AltStore / SideStore 自签安装；装好后先在设置页填 baseURL、VIN、请求头和接口路径
+
+以后每次打 `v*` 标签（例如 `git tag v0.6.0 && git push --tags`），Actions 会自动编译并把 IPA 挂到对应 Release，这里的下载按钮不用改。
 
 ## 它做什么
 
 - 首页：解锁 / 上锁 / 鸣笛 / 闪灯 / 空调 + 车况查询，每个按钮对应一条接口路径
-- 设置页：填 baseURL、VIN、整段粘贴抓包得到的请求头、六条接口路径
+- 3D 车模：按帕萨特 B8 实车照片（4933×1836×1469、轴距 2871）建模，车门 / 车窗 / 尾门随车况联动开合，可拖动 360° 查看
+- 设置页：填 baseURL、VIN、整段粘贴抓包得到的请求头、六条接口路径、7 种车漆
 - 请求时把整段请求头的键值原样带上，返回的 HTTP 状态码和响应体直接显示在页面底部
 
 ## 它不做什么
@@ -15,7 +26,7 @@
 
 ## 出 IPA
 
-推送到 main 或手动 Run workflow，Actions 用免费 macOS 跑 xcodebuild，产物 `PassatKey-unsigned.ipa`（未签名，用 Sideloadly / AltStore / SideStore 自签安装）。
+推送到 main 或手动 Run workflow，Actions 用免费 macOS 跑 xcodebuild，产物 `PassatKey-unsigned.ipa`（未签名）。打 tag 时产物自动发布到 Release。
 
 本地有 Mac：
 

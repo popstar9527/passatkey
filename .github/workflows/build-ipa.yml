@@ -3,7 +3,11 @@ name: build-ipa
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -46,13 +50,32 @@ jobs:
           ls -lh "$APP"
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qry PassatKey-unsigned.ipa Payload
-          ls -lh PassatKey-unsigned.ipa
-          unzip -l PassatKey-unsigned.ipa | head -12
+          NAME="PassatKey-unsigned.ipa"
+          case "${GITHUB_REF}" in
+            refs/tags/*) NAME="PassatKey-${GITHUB_REF_NAME}-unsigned.ipa" ;;
+          esac
+          zip -qry "$NAME" Payload
+          ls -lh "$NAME"
+          unzip -l "$NAME" | head -12
+          echo "IPA_NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: passatkey-unsigned-ipa
-          path: PassatKey-unsigned.ipa
+          path: ${{ env.IPA_NAME }}
           retention-days: 90
+
+      # 打 v* 标签时自动把 IPA 挂到 Release，仓库首页的下载按钮就指向这里
+      - name: Attach IPA to Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.IPA_NAME }}
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body: |
+            未签名 IPA，用 Sideloadly / AltStore / SideStore 自签安装。
+            装好后先在设置页填 baseURL、VIN、请求头与接口路径。
+          draft: false
+          prerelease: false
