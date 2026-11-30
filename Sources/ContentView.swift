@@ -46,7 +46,8 @@ struct RootView: View {
                         loginBanner
                     }
 
-                    CarModelView(locked: status.locked ?? true,
+                    CarModelView(doors: status.doors,
+                                 locked: status.locked ?? true,
                                  rangeText: rangeText,
                                  distanceText: distanceText)
 
@@ -284,6 +285,7 @@ struct RootView: View {
         if let v = parsed.rangeKm { status.rangeKm = v }
         if let v = parsed.odometerKm { status.odometerKm = v }
         if let v = parsed.locked { status.locked = v }
+        status.doors = parsed.doors
         if let v = parsed.latitude { status.latitude = v }
         if let v = parsed.longitude { status.longitude = v }
     }

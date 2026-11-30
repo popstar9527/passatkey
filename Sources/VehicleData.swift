@@ -10,6 +10,7 @@ struct VehicleStatus {
     var locked: Bool?
     var latitude: Double?
     var longitude: Double?
+    var doors: DoorState = .closed
 
     var coordinate: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
@@ -49,7 +50,75 @@ enum VehicleStatusParser {
             status.longitude = lng
         }
         status.locked = firstBool(in: root, keys: ["locked", "islocked", "doorlock", "lockstatus"])
+        status.doors = parseDoors(in: root)
         return status
+    }
+
+    /// 从响应里捞出四门开合状态。字段名同样未公开，按位置关键词做模糊推断：
+    /// 键里出现 door / 门 + fl、fr、rl、rr 或 frontleft、rearright 之类就归到对应车门；
+    /// 只有“有个门开着”但没说是哪扇时，按主驾门处理。
+    private static func parseDoors(in any: Any) -> DoorState {
+        var state = DoorState()
+        var foundPositional = false
+        var foundGeneric = false
+
+        func visit(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                for (rawKey, value) in dict {
+                    let key = rawKey.lowercased()
+                    let mentionsDoor = key.contains("door") || key.contains("车门") || key.contains("门")
+                    let mentionsTrunk = key.contains("trunk") || key.contains("tailgate") || key.contains("后备") || key.contains("尾门")
+                    guard (mentionsDoor || mentionsTrunk), !key.contains("lock") else { continue }
+                    guard let open = isOpenValue(value) else { continue }
+
+                    if mentionsTrunk {
+                        state.trunk = state.trunk || open
+                        continue
+                    }
+
+                    if matches(key, ["fl", "lf", "frontleft", "leftfront", "左前", "driver"]) {
+                        state.frontLeft = state.frontLeft || open
+                        foundPositional = true
+                    } else if matches(key, ["fr", "rf", "frontright", "rightfront", "右前", "passenger"]) {
+                        state.frontRight = state.frontRight || open
+                        foundPositional = true
+                    } else if matches(key, ["rl", "lr", "rearleft", "leftrear", "左后"]) {
+                        state.rearLeft = state.rearLeft || open
+                        foundPositional = true
+                    } else if matches(key, ["rr", "rearright", "rightrear", "右后"]) {
+                        state.rearRight = state.rearRight || open
+                        foundPositional = true
+                    } else if open {
+                        foundGeneric = true
+                    }
+                }
+                for (_, value) in dict { visit(value) }
+            } else if let array = node as? [Any] {
+                for value in array { visit(value) }
+            }
+        }
+
+        visit(any)
+        if !foundPositional && foundGeneric { state.generic = true }
+        return state
+    }
+
+    private static func matches(_ key: String, _ hints: [String]) -> Bool { hints.contains { key.contains($0) } }
+
+    private static func isOpenValue(_ value: Any) -> Bool? {
+        if let b = value as? Bool { return b }
+        if let n = value as? NSNumber {
+            let d = n.doubleValue
+            if d == 0 || d == 1 { return d == 1 }
+            return nil
+        }
+        if let s = value as? String {
+            let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+            if ["1", "true", "open", "opened", "开", "开启", "已开"].contains(t) { return true }
+            if ["0", "false", "close", "closed", "关", "关闭", "已关"].contains(t) { return false }
+            return nil
+        }
+        return nil
     }
 
     private static func firstNumber(in any: Any, keys: [String]) -> Double? {
