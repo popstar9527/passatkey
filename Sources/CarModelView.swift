@@ -301,6 +301,7 @@ final class CarSceneController {
         var yTop: Float
         var wBottom: Float
         var wTop: Float
+        var crease: Bool = false
     }
 
     /// 把一串截面环连成光滑实体；exponent 越大截面越方，越小越圆
@@ -319,7 +320,11 @@ final class CarSceneController {
             let y = centerY + halfH * ny
             let span = s.yTop - s.yBottom
             let frac: Float = span > 0.0001 ? min(1, max(0, (y - s.yBottom) / span)) : 0
-            let w = s.wBottom + (s.wTop - s.wBottom) * frac
+            var w = s.wBottom + (s.wTop - s.wBottom) * frac
+            if s.crease {
+                // 腰线折痕：y≈0.868 处局部外扩，形成 B8 那条笔直的肩线
+                w *= 1.0 + 0.022 * expf(-powf((y - 0.868) / 0.036, 2))
+            }
             let nz = powf(abs(cz), p) * (cz < 0 ? -1 : 1)
             return SCNVector3(s.x, y, w * nz)
         }
@@ -456,23 +461,23 @@ final class CarSceneController {
 
     private func bodyStations() -> [Station] {
         let halfWidthTable: [(Float, Float)] = [
-            (-2.47, 0.700), (-2.43, 0.790), (-2.34, 0.862), (-2.10, 0.905),
+            (-2.47, 0.845), (-2.40, 0.872), (-2.30, 0.885), (-2.10, 0.905),
             (-1.60, 0.916), (-0.30, 0.918), (0.90, 0.916), (1.55, 0.908),
-            (1.95, 0.895), (2.20, 0.878), (2.36, 0.848), (2.43, 0.795), (2.47, 0.715)
+            (1.95, 0.895), (2.20, 0.888), (2.30, 0.885), (2.40, 0.870), (2.47, 0.840)
         ]
         let topTable: [(Float, Float)] = [
-            (-2.47, 0.975), (-2.43, 0.995), (-2.34, 1.020), (-2.20, 1.035),
-            (-1.95, 1.042), (-1.20, 1.050), (-0.40, 1.058), (0.60, 1.062),
-            (0.95, 1.058), (1.20, 1.050), (1.55, 1.040), (1.90, 1.028),
-            (2.12, 1.016), (2.30, 1.000), (2.38, 0.975), (2.43, 0.945), (2.47, 0.905)
+            (-2.47, 0.960), (-2.40, 0.985), (-2.30, 1.005), (-2.20, 1.025),
+            (-1.95, 1.040), (-1.20, 1.050), (-0.40, 1.058), (0.60, 1.062),
+            (0.95, 1.058), (1.20, 1.050), (1.55, 1.040), (1.90, 1.024),
+            (2.12, 1.010), (2.30, 0.998), (2.40, 0.955), (2.47, 0.900)
         ]
         let bottomTable: [(Float, Float)] = [
-            (-2.47, 0.230), (-2.30, 0.175), (-1.95, 0.160), (0.0, 0.160),
-            (2.05, 0.160), (2.32, 0.180), (2.47, 0.225)
+            (-2.47, 0.255), (-2.40, 0.225), (-2.30, 0.195), (-1.95, 0.162), (0.0, 0.160),
+            (2.05, 0.162), (2.32, 0.190), (2.42, 0.228), (2.47, 0.262)
         ]
 
         var result: [Station] = []
-        let count = 84
+        let count = 88
         for i in 0...count {
             let x = -2.47 + (4.94 * Float(i) / Float(count))
             let w = lookup(x, halfWidthTable)
@@ -481,7 +486,7 @@ final class CarSceneController {
             let lift = archLift(x)
             let yB = min(base + lift, yT - 0.12)
             let tuck: Float = 0.030 + 0.050 * (lift / archAmp)
-            result.append(Station(x: x, yBottom: yB, yTop: yT, wBottom: max(0.05, w - tuck), wTop: w))
+            result.append(Station(x: x, yBottom: yB, yTop: yT, wBottom: max(0.05, w - tuck), wTop: w, crease: true))
         }
         return result
     }
@@ -553,7 +558,7 @@ final class CarSceneController {
             carRoot.addChildNode(cPillar)
 
             // B 柱：前门与后门之间那道黑柱
-            let bPillar = box(0.105, 0.395, 0.030, SCNVector3(-0.045, 1.215, side * 0.792), blackMat, chamfer: 0.012)
+            let bPillar = box(0.110, 0.300, 0.026, SCNVector3(-0.045, 1.190, side * 0.764), blackMat, chamfer: 0.010)
             carRoot.addChildNode(bPillar)
         }
     }
@@ -641,13 +646,13 @@ final class CarSceneController {
         let glossMat = material(UIColor(white: 0.02, alpha: 1), metal: 0.9, rough: 0.12)
 
         // 宽幅横格栅（黑亮底 + 5 道镀铬横条 + 外框）
-        carRoot.addChildNode(box(0.075, 0.180, 0.980, SCNVector3(2.435, 0.700, 0), glossMat, chamfer: 0.032))
+        carRoot.addChildNode(box(0.075, 0.235, 0.985, SCNVector3(2.435, 0.745, 0), glossMat, chamfer: 0.030))
         for index in 0..<5 {
-            let y = Float(0.628) + Float(index) * 0.035
-            carRoot.addChildNode(box(0.055, 0.012, 0.960, SCNVector3(2.470, y, 0), chromeMat, chamfer: 0.005))
+            let y = Float(0.650) + Float(index) * 0.039
+            carRoot.addChildNode(box(0.055, 0.012, 0.940, SCNVector3(2.468, y, 0), chromeMat, chamfer: 0.005))
         }
-        carRoot.addChildNode(box(0.05, 0.014, 1.000, SCNVector3(2.468, 0.796, 0), chromeMat, chamfer: 0.006))
-        carRoot.addChildNode(box(0.05, 0.014, 1.000, SCNVector3(2.468, 0.604, 0), chromeMat, chamfer: 0.006))
+        carRoot.addChildNode(box(0.05, 0.014, 0.995, SCNVector3(2.466, 0.860, 0), chromeMat, chamfer: 0.006))
+        carRoot.addChildNode(box(0.05, 0.014, 0.995, SCNVector3(2.466, 0.628, 0), chromeMat, chamfer: 0.006))
 
         // 大灯：细长、上扬，内嵌日行灯带
         let lensMat = SCNMaterial()
@@ -662,12 +667,12 @@ final class CarSceneController {
         drlMat.lightingModel = .constant
         drlMat.diffuse.contents = UIColor.white
 
-        for z in [Float(0.535), Float(-0.535)] {
-            let lamp = box(0.085, 0.072, 0.300, SCNVector3(2.440, 0.795, z), lensMat, chamfer: 0.020)
+        for z in [Float(0.585), Float(-0.585)] {
+            let lamp = box(0.080, 0.095, 0.340, SCNVector3(2.452, 0.800, z), lensMat, chamfer: 0.020)
             lamp.eulerAngles = SCNVector3(0, 0, z > 0 ? 0.10 : -0.10)
             carRoot.addChildNode(lamp)
 
-            let strip = box(0.02, 0.015, 0.260, SCNVector3(2.482, 0.762, z), drlMat, chamfer: 0.006)
+            let strip = box(0.02, 0.015, 0.300, SCNVector3(2.492, 0.762, z), drlMat, chamfer: 0.006)
             strip.eulerAngles = SCNVector3(0, 0, z > 0 ? 0.10 : -0.10)
             carRoot.addChildNode(strip)
         }
@@ -709,7 +714,7 @@ final class CarSceneController {
     private func addSideTrim() {
         let chromeMat = material(chrome, metal: 0.98, rough: 0.10)
         // 窗线镀铬（沿腰线一圈）
-        carRoot.addChildNode(box(2.40, 0.018, 1.842, SCNVector3(-0.10, 1.044, 0), chromeMat, chamfer: 0.008))
+        carRoot.addChildNode(box(2.30, 0.014, 1.724, SCNVector3(-0.31, 1.048, 0), chromeMat, chamfer: 0.008))
         // 侧裙镀铬 + 下方黑裙边（裙边压到 0.16，这里贴着下缘）
         for z in [Float(0.895), Float(-0.895)] {
             carRoot.addChildNode(box(2.26, 0.022, 0.026, SCNVector3(-0.05, 0.285, z), chromeMat, chamfer: 0.008))
@@ -721,19 +726,7 @@ final class CarSceneController {
             carRoot.addChildNode(box(2.62, 0.011, 0.010, SCNVector3(-0.05, 0.845, z),
                                      material(UIColor(white: 0.96, alpha: 1), metal: 0.2, rough: 0.5), chamfer: 0.004))
         }
-        // 轮眉外沿：贴着轮拱开口一圈的车漆色亮边
-        let lipMat = paintMaterial(metal: 0.55, rough: 0.28, doubleSided: true)
-        for x in [frontAxle, rearAxle] {
-            for z in [Float(0.898), Float(-0.898)] {
-                let lip = SCNTorus(ringRadius: 0.432, pipeRadius: 0.013)
-                lip.ringSegmentCount = 56
-                lip.pipeSegmentCount = 10
-                lip.materials = [lipMat]
-                let node = SCNNode(geometry: lip)
-                node.position = SCNVector3(x, wheelRadius, z)
-                carRoot.addChildNode(node)
-            }
-        }
+
     }
 
     private func addMirrors() {
