@@ -187,7 +187,7 @@ final class CarSceneController {
         strip.light?.type = .area
         strip.light?.intensity = 900
         strip.light?.areaType = .rectangle
-        strip.light?.areaExtents = SIMD2<Float>(3.2, 0.5)
+        strip.light?.areaExtents = SIMD3<Float>(3.2, 0.5, 0.01)
         strip.light?.temperature = 6800
         strip.position = SCNVector3(-2.0, 3.6, 5.0)
         strip.look(at: SCNVector3(0, 0.7, 0))
@@ -277,8 +277,8 @@ final class CarSceneController {
     private func paintMaterial(metal: CGFloat = 0.62, rough: CGFloat = 0.22, doubleSided: Bool = true) -> SCNMaterial {
         let mat = material(currentPaint, metal: metal, rough: rough)
         mat.isDoubleSided = doubleSided
-        mat.clearCoat = 1.0
-        mat.clearCoatRoughness = 0.06
+        mat.clearCoat.contents = 1.0
+        mat.clearCoatRoughness.contents = 0.06
         paintMats.append(mat)
         return mat
     }
@@ -511,8 +511,8 @@ final class CarSceneController {
         let geometry = loft(stations, ring: 48, exponent: 3.0)
         let glassMat = material(glass, metal: 0.55, rough: 0.045)
         glassMat.isDoubleSided = true
-        glassMat.clearCoat = 1.0
-        glassMat.clearCoatRoughness = 0.03
+        glassMat.clearCoat.contents = 1.0
+        glassMat.clearCoatRoughness.contents = 0.03
         glassMat.transparency = 0.96
         geometry.materials = [glassMat]
         let node = SCNNode(geometry: geometry)
@@ -563,7 +563,7 @@ final class CarSceneController {
         let wellMat = material(UIColor(white: 0.018, alpha: 1), metal: 0.0, rough: 0.95)
         for x in [frontAxle, rearAxle] {
             for z in [Float(0.70), Float(-0.70)] {
-                let bore = SCNCylinder(radius: wheelRadius + 0.085, height: 0.24)
+                let bore = SCNCylinder(radius: CGFloat(wheelRadius + 0.085), height: 0.24)
                 bore.radialSegmentCount = 40
                 bore.materials = [wellMat]
                 let node = SCNNode(geometry: bore)
@@ -756,7 +756,7 @@ final class CarSceneController {
         let paintMat = paintMaterial(metal: 0.58, rough: 0.24, doubleSided: false)
         let glassMat = material(glass, metal: 0.5, rough: 0.06, model: .physicallyBased)
         glassMat.isDoubleSided = true
-        glassMat.clearCoat = 1.0
+        glassMat.clearCoat.contents = 1.0
         let handleMat = paintMaterial(metal: 0.5, rough: 0.3, doubleSided: false)
         let seamMat = material(UIColor(white: 0.012, alpha: 1), metal: 0, rough: 0.9)
 
