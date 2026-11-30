@@ -23,9 +23,7 @@ enum ApiError: LocalizedError {
     }
 }
 
-/// 用抓包得到的请求头原样重放请求。
-/// 这里刻意不实现签名算法——签名由官方 App 生成，
-/// 我们抓一次完整请求头，再用同一套头去调对应接口。
+/// 统一出口：请求头可以来自「整段粘贴」，也可以来自登录拿到的 token。
 final class SVWClient {
     private let config: EndpointConfig
 
@@ -34,12 +32,21 @@ final class SVWClient {
     }
 
     func call(title: String, path: String, extra: [String: Any] = [:]) async throws -> ApiResult {
+        var body = extra
+        if !config.vin.isEmpty, body["vin"] == nil { body["vin"] = config.vin }
+        return try await send(title: title, path: path, body: body)
+    }
+
+    func send(title: String, path: String, body: [String: Any]) async throws -> ApiResult {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            throw ApiError.notConfigured("「\(title)」还没有填接口路径，请把抓包得到的 path 填进设置")
+            throw ApiError.notConfigured("「\(title)」还没有填接口路径，请到设置页补上")
         }
-        guard config.isReady else {
-            throw ApiError.notConfigured("先把 baseURL 和请求头填进设置页")
+        guard !config.baseURL.isEmpty else {
+            throw ApiError.notConfigured("先把 baseURL 填进设置页")
+        }
+        guard config.isLoggedIn else {
+            throw ApiError.notConfigured("还没有登录：先登录，或粘贴一次抓包请求头")
         }
 
         let base = config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -51,13 +58,14 @@ final class SVWClient {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 20
-
-        var payload: [String: Any] = extra
-        if !config.vin.isEmpty { payload["vin"] = config.vin }
-        request.httpBody = try? JSONSerialization.data(withJSONObject: payload, options: [])
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [])
 
         for (name, value) in HeaderParser.parse(config.headersText) {
             request.setValue(value, forHTTPHeaderField: name)
+        }
+        if !config.token.isEmpty,
+           request.value(forHTTPHeaderField: config.tokenHeaderName) == nil {
+            request.setValue(config.tokenHeaderPrefix + config.token, forHTTPHeaderField: config.tokenHeaderName)
         }
         if request.value(forHTTPHeaderField: "Content-Type") == nil {
             request.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")

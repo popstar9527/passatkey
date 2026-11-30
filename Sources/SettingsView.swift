@@ -35,6 +35,28 @@ struct SettingsView: View {
                     pathField("空调", text: $draft.climatePath)
                 }
 
+                Section(header: Text("登录接口"),
+                        footer: Text("抓包「上汽大众超级APP」的登录过程，把发送验证码、校验验证码两个 path 填进来；tokenKeyPath 是 token 在返回 JSON 里的位置，例如 data.accessToken。")) {
+                    pathField("发送验证码 path", text: $draft.smsSendPath)
+                    pathField("校验验证码 path", text: $draft.smsVerifyPath)
+                    pathField("token 所在字段", text: $draft.tokenKeyPath)
+                    pathField("token 请求头名", text: $draft.tokenHeaderName)
+                    pathField("token 前缀（如 Bearer ）", text: $draft.tokenHeaderPrefix)
+                    pathField("网页登录地址", text: $draft.webLoginURL)
+                }
+
+                Section(header: Text("当前凭据")) {
+                    if store.config.token.isEmpty && store.config.headersText.isEmpty {
+                        Text("尚未登录，也还没有粘贴请求头").font(.caption).foregroundColor(.secondary)
+                    } else {
+                        Text(store.config.token.isEmpty ? "请求头方式" : "token 方式")
+                            .font(.caption)
+                        Text(store.config.token.isEmpty ? "已保存抓包请求头" : "token：\(store.config.token.prefix(10))…")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
+
                 Section {
                     Button("保存") {
                         store.config = draft

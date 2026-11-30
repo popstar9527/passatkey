@@ -1,8 +1,8 @@
 import Foundation
 
-/// 一次抓包得到的调用参数。所有字段都由用户在设置页手填，
-/// 用途是把「上汽大众超级APP」的请求原样复刻出来。
-struct EndpointConfig: Codable, Equatable {
+/// 一次配置：既支持「抓包后粘贴请求头」的老办法，
+/// 也支持走官方 App 同源的登录接口拿 token。
+struct EndpointConfig {
     var baseURL: String = ""
     var vin: String = ""
     var headersText: String = ""
@@ -14,8 +14,57 @@ struct EndpointConfig: Codable, Equatable {
     var flashPath: String = ""
     var climatePath: String = ""
 
+    // 登录相关
+    var token: String = ""
+    var tokenKeyPath: String = "data.accessToken"
+    var tokenHeaderName: String = "Authorization"
+    var tokenHeaderPrefix: String = "Bearer "
+    var smsSendPath: String = ""
+    var smsVerifyPath: String = ""
+    var webLoginURL: String = "https://dealer.svw-volkswagen.com/login"
+    var phone: String = ""
+
     var isReady: Bool {
-        !baseURL.isEmpty && !headersText.isEmpty
+        !baseURL.isEmpty && (!headersText.isEmpty || !token.isEmpty)
+    }
+
+    var isLoggedIn: Bool {
+        !token.isEmpty || !headersText.isEmpty
+    }
+}
+
+extension EndpointConfig {
+    init(dictionary: [String: Any]) {
+        let d = dictionary
+        baseURL = d["baseURL"] as? String ?? ""
+        vin = d["vin"] as? String ?? ""
+        headersText = d["headersText"] as? String ?? ""
+        statusPath = d["statusPath"] as? String ?? ""
+        lockPath = d["lockPath"] as? String ?? ""
+        unlockPath = d["unlockPath"] as? String ?? ""
+        hornPath = d["hornPath"] as? String ?? ""
+        flashPath = d["flashPath"] as? String ?? ""
+        climatePath = d["climatePath"] as? String ?? ""
+        token = d["token"] as? String ?? ""
+        tokenKeyPath = d["tokenKeyPath"] as? String ?? "data.accessToken"
+        tokenHeaderName = d["tokenHeaderName"] as? String ?? "Authorization"
+        tokenHeaderPrefix = d["tokenHeaderPrefix"] as? String ?? "Bearer "
+        smsSendPath = d["smsSendPath"] as? String ?? ""
+        smsVerifyPath = d["smsVerifyPath"] as? String ?? ""
+        webLoginURL = d["webLoginURL"] as? String ?? "https://dealer.svw-volkswagen.com/login"
+        phone = d["phone"] as? String ?? ""
+    }
+
+    var dictionary: [String: Any] {
+        [
+            "baseURL": baseURL, "vin": vin, "headersText": headersText,
+            "statusPath": statusPath, "lockPath": lockPath, "unlockPath": unlockPath,
+            "hornPath": hornPath, "flashPath": flashPath, "climatePath": climatePath,
+            "token": token, "tokenKeyPath": tokenKeyPath,
+            "tokenHeaderName": tokenHeaderName, "tokenHeaderPrefix": tokenHeaderPrefix,
+            "smsSendPath": smsSendPath, "smsVerifyPath": smsVerifyPath,
+            "webLoginURL": webLoginURL, "phone": phone
+        ]
     }
 }
 
@@ -24,25 +73,26 @@ final class ConfigStore: ObservableObject {
         didSet { save() }
     }
 
-    private let storageKey = "svw.passatkey.config.v1"
+    private let storageKey = "svw.passatkey.config.v2"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: storageKey),
-           let decoded = try? JSONDecoder().decode(EndpointConfig.self, from: data) {
-            config = decoded
+           let object = try? JSONSerialization.jsonObject(with: data),
+           let dict = object as? [String: Any] {
+            config = EndpointConfig(dictionary: dict)
         } else {
             config = EndpointConfig()
         }
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(config) else { return }
+        let dict = config.dictionary
+        guard let data = try? JSONSerialization.data(withJSONObject: dict) else { return }
         UserDefaults.standard.set(data, forKey: storageKey)
     }
 }
 
 /// 把 Reqable / Charles 里复制出来的一整段请求头拆成键值对。
-/// Host / Content-Length / Connection 这类交给 URLSession 自己处理。
 enum HeaderParser {
     static func parse(_ raw: String) -> [String: String] {
         var result: [String: String] = [:]
@@ -53,11 +103,23 @@ enum HeaderParser {
             let value = String(text[text.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty, !value.isEmpty else { continue }
             let lowered = name.lowercased()
-            if lowered == "host" || lowered == "content-length" || lowered == "connection" {
-                continue
-            }
+            if lowered == "host" || lowered == "content-length" || lowered == "connection" { continue }
             result[name] = value
         }
         return result
+    }
+}
+
+/// 从登录返回体里按 "data.accessToken" 这种点路径取字符串。
+enum JSONPathValue {
+    static func string(_ path: String, in json: [String: Any]) -> String? {
+        var current: Any = json
+        for key in path.split(separator: ".") {
+            guard let dict = current as? [String: Any], let next = dict[String(key)] else { return nil }
+            current = next
+        }
+        if let s = current as? String, !s.isEmpty { return s }
+        if let n = current as? NSNumber { return n.stringValue }
+        return nil
     }
 }

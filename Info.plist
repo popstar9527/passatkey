@@ -20,6 +20,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于计算车辆离你多远，只在本机计算，不会上传位置数据</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>用于计算车辆离你多远，只在本机计算，不会上传位置数据</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
