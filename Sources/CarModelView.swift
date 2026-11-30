@@ -587,14 +587,14 @@ final class CarSceneController {
         let spokeMat = material(UIColor(white: 0.88, alpha: 1), metal: 0.9, rough: 0.18)
 
         let positions: [SCNVector3] = [
-            SCNVector3(frontAxle, wheelRadius, 0.780),
-            SCNVector3(frontAxle, wheelRadius, -0.780),
-            SCNVector3(rearAxle, wheelRadius, 0.780),
-            SCNVector3(rearAxle, wheelRadius, -0.780)
+            SCNVector3(frontAxle, wheelRadius, 0.818),
+            SCNVector3(frontAxle, wheelRadius, -0.818),
+            SCNVector3(rearAxle, wheelRadius, 0.818),
+            SCNVector3(rearAxle, wheelRadius, -0.818)
         ]
 
         for pos in positions {
-            let tire = SCNCylinder(radius: CGFloat(wheelRadius), height: 0.225)
+            let tire = SCNCylinder(radius: CGFloat(wheelRadius), height: 0.236)
             tire.radialSegmentCount = 56
             tire.materials = [tireMat]
             let tireNode = SCNNode(geometry: tire)
@@ -603,7 +603,7 @@ final class CarSceneController {
             carRoot.addChildNode(tireNode)
 
             let rimRadius: CGFloat = CGFloat(wheelRadius) - 0.100
-            let rim = SCNCylinder(radius: rimRadius, height: 0.228)
+            let rim = SCNCylinder(radius: rimRadius, height: 0.238)
             rim.radialSegmentCount = 48
             rim.materials = [innerMat]
             let rimNode = SCNNode(geometry: rim)
