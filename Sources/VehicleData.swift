@@ -11,6 +11,7 @@ struct VehicleStatus {
     var latitude: Double?
     var longitude: Double?
     var doors: DoorState = .closed
+    var windows: WindowState = .closed
 
     var coordinate: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
@@ -51,7 +52,38 @@ enum VehicleStatusParser {
         }
         status.locked = firstBool(in: root, keys: ["locked", "islocked", "doorlock", "lockstatus"])
         status.doors = parseDoors(in: root)
+        status.windows = parseWindows(in: root)
         return status
+    }
+
+    /// 四个车窗：键名里带 window / 车窗 / 玻璃 + 位置，值 0/1 或 open/close
+    private static func parseWindows(in any: Any) -> WindowState {
+        var state = WindowState()
+
+        func visit(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                for (rawKey, value) in dict {
+                    let key = rawKey.lowercased()
+                    guard key.contains("window") || key.contains("车窗") || key.contains("玻璃") else { continue }
+                    guard let open = isOpenValue(value) else { continue }
+                    if matches(key, ["fl", "lf", "frontleft", "leftfront", "左前", "driver"]) {
+                        state.frontLeft = state.frontLeft || open
+                    } else if matches(key, ["fr", "rf", "frontright", "rightfront", "右前", "passenger"]) {
+                        state.frontRight = state.frontRight || open
+                    } else if matches(key, ["rl", "lr", "rearleft", "leftrear", "左后"]) {
+                        state.rearLeft = state.rearLeft || open
+                    } else if matches(key, ["rr", "rearright", "rightrear", "右后"]) {
+                        state.rearRight = state.rearRight || open
+                    }
+                }
+                for (_, value) in dict { visit(value) }
+            } else if let array = node as? [Any] {
+                for value in array { visit(value) }
+            }
+        }
+
+        visit(any)
+        return state
     }
 
     /// 从响应里捞出四门开合状态。字段名同样未公开，按位置关键词做模糊推断：

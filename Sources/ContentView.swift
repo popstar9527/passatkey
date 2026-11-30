@@ -47,7 +47,9 @@ struct RootView: View {
                     }
 
                     CarModelView(doors: status.doors,
+                                 windows: status.windows,
                                  locked: status.locked ?? true,
+                                 paintHex: store.config.paintHex,
                                  rangeText: rangeText,
                                  distanceText: distanceText)
 
@@ -286,6 +288,7 @@ struct RootView: View {
         if let v = parsed.odometerKm { status.odometerKm = v }
         if let v = parsed.locked { status.locked = v }
         status.doors = parsed.doors
+        status.windows = parsed.windows
         if let v = parsed.latitude { status.latitude = v }
         if let v = parsed.longitude { status.longitude = v }
     }

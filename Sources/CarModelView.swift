@@ -6,7 +6,9 @@ import UIKit
 /// 四扇车门是独立节点，挂在铰链上，车门开合由车况数据驱动，可以真的转开。
 struct CarSceneView: UIViewRepresentable {
     var doors: DoorState
+    var windows: WindowState
     var locked: Bool
+    var paintHex: String
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -23,12 +25,12 @@ struct CarSceneView: UIViewRepresentable {
         view.scene = controller.scene
         view.pointOfView = controller.cameraNode
         context.coordinator.controller = controller
-        controller.apply(doors: doors, locked: locked, animated: false)
+        controller.apply(doors: doors, windows: windows, locked: locked, paintHex: paintHex, animated: false)
         return view
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
-        context.coordinator.controller?.apply(doors: doors, locked: locked, animated: true)
+        context.coordinator.controller?.apply(doors: doors, windows: windows, locked: locked, paintHex: paintHex, animated: true)
     }
 
     final class Coordinator {
@@ -45,12 +47,17 @@ final class CarSceneController {
 
     private var pivots: [DoorSlot: SCNNode] = [:]
     private var openAngles: [DoorSlot: Float] = [:]
+    private var windowNodes: [DoorSlot: SCNNode] = [:]
+    private var windowClosedY: [DoorSlot: Float] = [:]
+    private var tailgatePivot: SCNNode?
+    private var paintMats: [SCNMaterial] = []
     private var underglow: SCNMaterial?
     private var headlightMats: [SCNMaterial] = []
     private var rimMats: [SCNMaterial] = []
 
-    // 车身漆面（帕萨特常见的深石墨蓝）
-    private let paint = UIColor(red: 0.11, green: 0.15, blue: 0.22, alpha: 1)
+    // 车身漆面（默认深石墨蓝，可在设置里换车衣）
+    private let defaultPaint = UIColor(red: 0.11, green: 0.15, blue: 0.22, alpha: 1)
+    private var currentPaint = UIColor(red: 0.11, green: 0.15, blue: 0.22, alpha: 1)
     private let glass = UIColor(red: 0.04, green: 0.06, blue: 0.09, alpha: 1)
     private let trim = UIColor(white: 0.62, alpha: 1)
 
@@ -64,13 +71,21 @@ final class CarSceneController {
 
     // MARK: 动作
 
-    func apply(doors: DoorState, locked: Bool, animated: Bool) {
+    func apply(doors: DoorState, windows: WindowState, locked: Bool, paintHex: String, animated: Bool) {
         let targets: [DoorSlot: Bool] = [
             .frontLeft: doors.frontLeft || doors.generic,
             .frontRight: doors.frontRight,
             .rearLeft: doors.rearLeft,
             .rearRight: doors.rearRight
         ]
+        let windowTargets: [DoorSlot: Bool] = [
+            .frontLeft: windows.frontLeft,
+            .frontRight: windows.frontRight,
+            .rearLeft: windows.rearLeft,
+            .rearRight: windows.rearRight
+        ]
+
+        if let hexColor = UIColor(hex: paintHex) { currentPaint = hexColor }
 
         SCNTransaction.begin()
         SCNTransaction.animationDuration = animated ? 0.55 : 0
@@ -81,6 +96,21 @@ final class CarSceneController {
             pivot.eulerAngles = SCNVector3(0, isOpen ? maxAngle : 0, 0)
         }
 
+        for mat in paintMats {
+            mat.diffuse.contents = currentPaint
+        }
+
+        SCNTransaction.animationDuration = animated ? 0.45 : 0
+        for (slot, isOpen) in windowTargets {
+            guard let node = windowNodes[slot], let closedY = windowClosedY[slot] else { continue }
+            node.position.y = isOpen ? closedY - 0.30 : closedY
+        }
+
+        if let gate = tailgatePivot {
+            gate.eulerAngles = SCNVector3(0, 0, doors.trunk ? 0.82 : 0)
+        }
+
+        SCNTransaction.animationDuration = animated ? 0.4 : 0
         let accent = locked
             ? UIColor(red: 0.16, green: 0.78, blue: 0.55, alpha: 1)
             : UIColor(red: 0.98, green: 0.55, blue: 0.18, alpha: 1)
@@ -214,6 +244,22 @@ final class CarSceneController {
         addTrim()
         addDoors()
         addMirrors()
+        addTailgate()
+    }
+
+    /// 尾门：铰链在车尾上沿，绕 Z 轴抬起
+    private func addTailgate() {
+        let pivot = SCNNode()
+        pivot.position = SCNVector3(-2.40, 1.04, 0)
+        let lidMat = paintMaterial(metal: 0.55, rough: 0.28)
+        let lid = box(0.94, 0.035, 1.70, SCNVector3(0.49, 0.0, 0), lidMat, chamfer: 0.02)
+        pivot.addChildNode(lid)
+        // 尾门上的小鸭尾
+        let lipMat = paintMaterial(metal: 0.5, rough: 0.3)
+        let lip = box(0.10, 0.05, 1.62, SCNVector3(0.02, 0.05, 0), lipMat, chamfer: 0.02)
+        pivot.addChildNode(lip)
+        carRoot.addChildNode(pivot)
+        tailgatePivot = pivot
     }
 
     private func material(_ color: UIColor, metal: CGFloat, rough: CGFloat, model: SCNMaterial.LightingModel = .physicallyBased) -> SCNMaterial {
@@ -222,6 +268,13 @@ final class CarSceneController {
         mat.diffuse.contents = color
         mat.metalness.contents = metal
         mat.roughness.contents = rough
+        return mat
+    }
+
+    /// 所有漆面材质都登记在这里，换车衣时统一改色
+    private func paintMaterial(metal: CGFloat, rough: CGFloat) -> SCNMaterial {
+        let mat = material(currentPaint, metal: metal, rough: rough)
+        paintMats.append(mat)
         return mat
     }
 
@@ -235,7 +288,7 @@ final class CarSceneController {
 
     private func bodyNode() -> SCNNode {
         let root = SCNNode()
-        let paintMat = material(paint, metal: 0.55, rough: 0.28)
+        let paintMat = paintMaterial(metal: 0.55, rough: 0.28)
 
         // 下车身：4.87 长、1.83 宽、腰线以下 0.62 高
         root.addChildNode(box(4.87, 0.60, 1.83, SCNVector3(0, 0.63, 0), paintMat, chamfer: 0.17))
@@ -263,7 +316,7 @@ final class CarSceneController {
     }
 
     private func addRoofPanel() {
-        let paintMat = material(paint, metal: 0.55, rough: 0.26)
+        let paintMat = paintMaterial(metal: 0.55, rough: 0.26)
         carRoot.addChildNode(box(2.18, 0.06, 1.56, SCNVector3(-0.20, 1.47, 0), paintMat, chamfer: 0.05))
         // A 柱 / C 柱的收边
         let pillarMat = material(glass, metal: 0.3, rough: 0.2)
@@ -381,7 +434,7 @@ final class CarSceneController {
     }
 
     private func addMirrors() {
-        let paintMat = material(paint, metal: 0.5, rough: 0.3)
+        let paintMat = paintMaterial(metal: 0.5, rough: 0.3)
         for z in [Float(0.98), Float(-0.98)] {
             let node = box(0.14, 0.055, 0.16, SCNVector3(0.86, 1.20, z), paintMat, chamfer: 0.03)
             carRoot.addChildNode(node)
@@ -391,7 +444,7 @@ final class CarSceneController {
     // MARK: 车门（可开合）
 
     private func addDoors() {
-        let paintMat = material(paint, metal: 0.52, rough: 0.30)
+        let paintMat = paintMaterial(metal: 0.52, rough: 0.30)
         let glassMat = material(glass, metal: 0.28, rough: 0.06)
         let chrome = material(trim, metal: 0.95, rough: 0.15)
 
@@ -417,6 +470,8 @@ final class CarSceneController {
         // 门玻璃（上半部分）
         let window = box(width * 0.94, 0.34, 0.016, SCNVector3(centerOffset, 1.22, side * 0.898), glass, chamfer: 0.012)
         pivot.addChildNode(window)
+        windowNodes[slot] = window
+        windowClosedY[slot] = 1.22
         // 门把手
         let handleNode = box(0.20, 0.035, 0.028, SCNVector3(centerOffset + (centerOffset < 0 ? 0.26 : -0.26), 0.95, side * 0.915), handle, chamfer: 0.01)
         pivot.addChildNode(handleNode)
@@ -447,7 +502,6 @@ struct DoorState: Equatable {
     var rearRight = false
     var generic = false
     var trunk = false
-
     static let closed = DoorState()
 
     var anyOpen: Bool { frontLeft || frontRight || rearLeft || rearRight || generic || trunk }
@@ -463,11 +517,31 @@ struct DoorState: Equatable {
     }
 }
 
+/// 四个车窗的开合状态
+struct WindowState: Equatable {
+    var frontLeft = false
+    var frontRight = false
+    var rearLeft = false
+    var rearRight = false
+
+    static let closed = WindowState()
+
+    var openCount: Int {
+        [frontLeft, frontRight, rearLeft, rearRight].filter { $0 }.count
+    }
+
+    var summary: String {
+        openCount == 0 ? "车窗全关" : "\(openCount) 扇车窗开启"
+    }
+}
+
 // MARK: - 卡片
 
 struct CarModelView: View {
     var doors: DoorState
+    var windows: WindowState
     var locked: Bool
+    var paintHex: String
     var rangeText: String
     var distanceText: String
 
@@ -490,14 +564,14 @@ struct CarModelView: View {
                     Label(locked ? "已锁车" : "未锁车", systemImage: locked ? "lock.fill" : "lock.open.fill")
                         .font(.caption).foregroundColor(accent)
                     Spacer()
-                    Text(doors.summary)
+                    Text(doors.summary + " · " + windows.summary)
                         .font(.caption)
-                        .foregroundColor(doors.anyOpen ? accent : Color.white.opacity(0.55))
+                        .foregroundColor(doors.anyOpen || windows.openCount > 0 ? accent : Color.white.opacity(0.55))
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
-                CarSceneView(doors: doors, locked: locked)
+                CarSceneView(doors: doors, windows: windows, locked: locked, paintHex: paintHex)
                     .frame(height: 196)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
@@ -527,5 +601,18 @@ struct CarModelView: View {
             Text(caption).font(.caption2).foregroundColor(.white.opacity(0.5))
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+extension UIColor {
+    /// "#1B2A3F" -> UIColor，非法输入返回 nil
+    convenience init?(hex: String) {
+        var text = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        self.init(red: CGFloat((value >> 16) & 0xFF) / 255.0,
+                  green: CGFloat((value >> 8) & 0xFF) / 255.0,
+                  blue: CGFloat(value & 0xFF) / 255.0,
+                  alpha: 1.0)
     }
 }

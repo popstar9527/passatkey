@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @ObservedObject var store: ConfigStore
     @Environment(\.presentationMode) private var presentationMode
     @State private var draft = EndpointConfig()
+    private let paintOptions = ["#1B2A3F", "#0B0B0D", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
     var body: some View {
         NavigationView {
@@ -43,6 +45,28 @@ struct SettingsView: View {
                     pathField("token 请求头名", text: $draft.tokenHeaderName)
                     pathField("token 前缀（如 Bearer ）", text: $draft.tokenHeaderPrefix)
                     pathField("网页登录地址", text: $draft.webLoginURL)
+                }
+
+                Section(header: Text("车模车衣"),
+                        footer: Text("选一个颜色，首页 3D 车模立刻换漆。抓包到车身颜色字段后也可以自动同步。")) {
+                    HStack(spacing: 12) {
+                        ForEach(paintOptions, id: \.self) { hex in
+                            Button {
+                                draft.paintHex = hex
+                            } label: {
+                                Circle()
+                                    .fill(Color(uiColor: UIColor(hex: hex) ?? .gray))
+                                    .frame(width: 30, height: 30)
+                                    .overlay(
+                                        Circle().stroke(Color.primary,
+                                                        lineWidth: draft.paintHex.uppercased() == hex ? 2 : 0)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
                 }
 
                 Section(header: Text("当前凭据")) {
