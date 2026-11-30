@@ -5,7 +5,7 @@ struct SettingsView: View {
     @ObservedObject var store: ConfigStore
     @Environment(\.presentationMode) private var presentationMode
     @State private var draft = EndpointConfig()
-    private let paintOptions = ["#1B2A3F", "#0B0B0D", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
+    private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
     var body: some View {
         NavigationView {

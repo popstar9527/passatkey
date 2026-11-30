@@ -24,7 +24,7 @@ struct EndpointConfig {
     var webLoginURL: String = "https://dealer.svw-volkswagen.com/login"
     var phone: String = ""
     // 车模车衣颜色（十六进制）
-    var paintHex: String = "#1B2A3F"
+    var paintHex: String = "#0B0B0C"
 
     var isReady: Bool {
         !baseURL.isEmpty && (!headersText.isEmpty || !token.isEmpty)
@@ -55,7 +55,7 @@ extension EndpointConfig {
         smsVerifyPath = d["smsVerifyPath"] as? String ?? ""
         webLoginURL = d["webLoginURL"] as? String ?? "https://dealer.svw-volkswagen.com/login"
         phone = d["phone"] as? String ?? ""
-        paintHex = d["paintHex"] as? String ?? "#1B2A3F"
+        paintHex = d["paintHex"] as? String ?? "#0B0B0C"
     }
 
     var dictionary: [String: Any] {
