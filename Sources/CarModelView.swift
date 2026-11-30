@@ -286,6 +286,26 @@ final class CarSceneController {
         addMirrors()
         addTailgate()
         addAntenna()
+        addBadging()
+    }
+
+    private func addBadging() {
+        // 尾门「PASSAT」镀铬字标，按实车字距拉开
+        let chromeMat = material(chrome, metal: 0.98, rough: 0.15)
+        let text = SCNText(string: "P A S S A T", extrusionDepth: 0.006)
+        text.font = UIFont(name: "HelveticaNeue-Medium", size: 0.034) ?? UIFont.systemFont(ofSize: 0.034)
+        text.flatness = 0.15
+        text.materials = [chromeMat]
+
+        let holder = SCNNode()
+        let textNode = SCNNode(geometry: text)
+        let (minBound, maxBound) = text.boundingBox
+        textNode.position = SCNVector3(-(minBound.x + maxBound.x) / 2,
+                                       -(minBound.y + maxBound.y) / 2, 0)
+        holder.addChildNode(textNode)
+        holder.eulerAngles = SCNVector3(0, -Float.pi / 2, 0)
+        holder.position = SCNVector3(-2.462, 0.885, 0)
+        carRoot.addChildNode(holder)
     }
 
     private func addBodyShell() {
