@@ -26,6 +26,9 @@ struct EndpointConfig {
     // 车模车衣颜色（十六进制）
     var paintHex: String = "#0B0B0C"
 
+    // 控车通道：官方 App 在快捷指令里开放的系统动作
+    var shortcutPrefix: String = "PK"
+
     var isReady: Bool {
         !baseURL.isEmpty && (!headersText.isEmpty || !token.isEmpty)
     }
@@ -56,6 +59,7 @@ extension EndpointConfig {
         webLoginURL = d["webLoginURL"] as? String ?? "https://dealer.svw-volkswagen.com/login"
         phone = d["phone"] as? String ?? ""
         paintHex = d["paintHex"] as? String ?? "#0B0B0C"
+        shortcutPrefix = d["shortcutPrefix"] as? String ?? "PK"
     }
 
     var dictionary: [String: Any] {
@@ -66,7 +70,8 @@ extension EndpointConfig {
             "token": token, "tokenKeyPath": tokenKeyPath,
             "tokenHeaderName": tokenHeaderName, "tokenHeaderPrefix": tokenHeaderPrefix,
             "smsSendPath": smsSendPath, "smsVerifyPath": smsVerifyPath,
-            "webLoginURL": webLoginURL, "phone": phone, "paintHex": paintHex
+            "webLoginURL": webLoginURL, "phone": phone, "paintHex": paintHex,
+            "shortcutPrefix": shortcutPrefix
         ]
     }
 }

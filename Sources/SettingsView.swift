@@ -5,50 +5,67 @@ struct SettingsView: View {
     @ObservedObject var store: ConfigStore
     @Environment(\.presentationMode) private var presentationMode
     @State private var draft = EndpointConfig()
+    @State private var copied: String?
     private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("接口地址")) {
-                    TextField("https://抓包看到的域名", text: $draft.baseURL)
+                Section(header: Text("控车方式"),
+                        footer: Text("官方 App 把签名放在安全芯片里，第三方拿不到，所以这里不去复刻它的网络请求，而是调用它开放给系统的动作。每个动作要先在「快捷指令」里建成一条快捷指令，命名规则是 前缀 + 动作名。")) {
+                    TextField("快捷指令前缀，例如 PK", text: $draft.shortcutPrefix)
                         .autocapitalization(.none)
                         .disableAutocorrection(true)
-                        .keyboardType(.URL)
-                    TextField("VIN（17 位车架号）", text: $draft.vin)
-                        .autocapitalization(.allCharacters)
-                        .disableAutocorrection(true)
+                    HStack {
+                        Text("前缀生效后的解锁指令名").font(.caption).foregroundColor(.secondary)
+                        Spacer()
+                        Text(ShortcutBridge.name(prefix: draft.shortcutPrefix, action: .unlock))
+                            .font(.system(.caption, design: .monospaced))
+                    }
                 }
 
-                Section(header: Text("请求头（整段粘贴）"),
-                        footer: Text("从 Reqable / Charles 复制抓到的请求头，整段贴进来即可，Host 行会被自动忽略。")) {
-                    TextEditor(text: $draft.headersText)
-                        .frame(minHeight: 180)
-                        .font(.system(.caption, design: .monospaced))
+                Section(header: Text("需要的快捷指令（\(CarAction.allCases.count) 条）"),
+                        footer: Text("建法：快捷指令 App → 新建 → 添加操作 → 搜索动作名（带大众图标那条）→ 顶部长按重命名成下表的名字。做完一条就能立刻在首页用。")) {
+                    ForEach(CarAction.allCases) { action in
+                        HStack(spacing: 10) {
+                            Image(systemName: action.symbol).font(.caption)
+                                .foregroundColor(.secondary)
+                                .frame(width: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ShortcutBridge.name(prefix: draft.shortcutPrefix, action: action))
+                                    .font(.system(.footnote, design: .monospaced))
+                                Text("官方动作：\(action.officialTitle)")
+                                    .font(.caption2).foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Button {
+                                UIPasteboard.general.string = ShortcutBridge.name(prefix: draft.shortcutPrefix, action: action)
+                                copied = action.rawValue
+                            } label: {
+                                Image(systemName: copied == action.rawValue ? "checkmark" : "doc.on.doc")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.vertical, 2)
+                    }
                 }
 
-                Section(header: Text("各指令的接口路径"),
-                        footer: Text("填抓包得到的 path，例如 /api/xxx/remote/unlock。留空表示该按钮暂不可用。")) {
-                    pathField("车况查询", text: $draft.statusPath)
-                    pathField("解锁", text: $draft.unlockPath)
-                    pathField("上锁", text: $draft.lockPath)
-                    pathField("鸣笛", text: $draft.hornPath)
-                    pathField("闪灯", text: $draft.flashPath)
-                    pathField("空调", text: $draft.climatePath)
-                }
-
-                Section(header: Text("登录接口"),
-                        footer: Text("抓包「上汽大众超级APP」的登录过程，把发送验证码、校验验证码两个 path 填进来；tokenKeyPath 是 token 在返回 JSON 里的位置，例如 data.accessToken。")) {
-                    pathField("发送验证码 path", text: $draft.smsSendPath)
-                    pathField("校验验证码 path", text: $draft.smsVerifyPath)
-                    pathField("token 所在字段", text: $draft.tokenKeyPath)
-                    pathField("token 请求头名", text: $draft.tokenHeaderName)
-                    pathField("token 前缀（如 Bearer ）", text: $draft.tokenHeaderPrefix)
-                    pathField("网页登录地址", text: $draft.webLoginURL)
+                Section(header: Text("批量导入"),
+                        footer: Text("想省事的话，把这一整段复制到「备忘录」或发到电脑，我这边也可以按这个命名帮你生成可导入的快捷指令文件。")) {
+                    Button {
+                        let text = CarAction.allCases
+                            .map { "\(ShortcutBridge.name(prefix: draft.shortcutPrefix, action: $0))  ← \($0.officialTitle)" }
+                            .joined(separator: "\n")
+                        UIPasteboard.general.string = text
+                        copied = "all"
+                    } label: {
+                        Label(copied == "all" ? "已复制全部名称" : "复制全部名称", systemImage: "list.bullet.clipboard")
+                    }
                 }
 
                 Section(header: Text("车模车衣"),
-                        footer: Text("选一个颜色，首页 3D 车模立刻换漆。抓包到车身颜色字段后也可以自动同步。")) {
+                        footer: Text("选一个颜色，首页 3D 车模立刻换漆。")) {
                     HStack(spacing: 12) {
                         ForEach(paintOptions, id: \.self) { hex in
                             Button {
@@ -67,18 +84,6 @@ struct SettingsView: View {
                         Spacer()
                     }
                     .padding(.vertical, 4)
-                }
-
-                Section(header: Text("当前凭据")) {
-                    if store.config.token.isEmpty && store.config.headersText.isEmpty {
-                        Text("尚未登录，也还没有粘贴请求头").font(.caption).foregroundColor(.secondary)
-                    } else {
-                        Text(store.config.token.isEmpty ? "请求头方式" : "token 方式")
-                            .font(.caption)
-                        Text(store.config.token.isEmpty ? "已保存抓包请求头" : "token：\(store.config.token.prefix(10))…")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
                 }
 
                 Section {
@@ -101,15 +106,5 @@ struct SettingsView: View {
             .onAppear { draft = store.config }
         }
         .navigationViewStyle(.stack)
-    }
-
-    private func pathField(_ title: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundColor(.secondary)
-            TextField("/api/...", text: text)
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
-                .font(.system(.footnote, design: .monospaced))
-        }
     }
 }

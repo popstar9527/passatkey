@@ -6,10 +6,10 @@ struct ApiResult: Identifiable {
     let status: Int
     let body: String
 
-    var ok: Bool { (200..<300).contains(status) }
+    var ok: Bool { status == 0 || (200..<300).contains(status) }
 
     var summary: String {
-        "\(title) · HTTP \(status)"
+        status == 0 ? "\(title) · 已跳转快捷指令" : "\(title) · HTTP \(status)"
     }
 }
 

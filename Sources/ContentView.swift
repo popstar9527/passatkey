@@ -6,10 +6,9 @@ struct RootView: View {
     @StateObject private var store = ConfigStore()
     @StateObject private var locator = LocationService()
     @State private var showSettings = false
-    @State private var showLogin = false
     @State private var log: [ApiResult] = []
-    @State private var busy: String?
     @State private var status = VehicleStatus.empty
+    @State private var expandedActions = false
 
     private var rangeText: String {
         guard let km = status.rangeKm else { return "—" }
@@ -24,28 +23,23 @@ struct RootView: View {
     }
 
     private var coordinateText: String {
-        guard let car = status.coordinate else { return "未解析到车位坐标" }
+        guard let car = status.coordinate else { return "车位坐标来自快捷指令「查看车辆状态」，在官方 App 里执行" }
         return String(format: "%.5f, %.5f", car.latitude, car.longitude)
     }
 
-    private var actions: [(title: String, symbol: String, path: String)] {
-        [
-            ("解锁", "lock.open.fill", store.config.unlockPath),
-            ("上锁", "lock.fill", store.config.lockPath),
-            ("鸣笛", "speaker.wave.3.fill", store.config.hornPath),
-            ("闪灯", "light.beacon.max.fill", store.config.flashPath),
-            ("空调", "snowflake", store.config.climatePath)
-        ]
+    private var primaryActions: [CarAction] {
+        [.unlock, .lock, .flash, .find, .status]
+    }
+
+    private var secondaryActions: [CarAction] {
+        [.windowOpen, .windowClose, .trunkOpen, .trunkClose,
+         .climateOn, .climateOff, .engineOn, .engineOff]
     }
 
     var body: some View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 18) {
-                    if !store.config.isLoggedIn {
-                        loginBanner
-                    }
-
                     CarModelView(doors: status.doors,
                                  windows: status.windows,
                                  locked: status.locked ?? true,
@@ -54,8 +48,10 @@ struct RootView: View {
                                  distanceText: distanceText)
 
                     metricRow
-                    grid
+                    primaryGrid
+                    secondaryGrid
                     locationCard
+                    bridgeNote
                     logView
                 }
                 .padding(.horizontal, 20)
@@ -64,11 +60,6 @@ struct RootView: View {
             }
             .navigationTitle("帕萨特车控")
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button { showLogin = true } label: {
-                        Image(systemName: store.config.isLoggedIn ? "person.crop.circle.badge.checkmark" : "person.crop.circle.badge.exclamationmark")
-                    }
-                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape.fill")
@@ -78,43 +69,20 @@ struct RootView: View {
             .sheet(isPresented: $showSettings) {
                 SettingsView(store: store)
             }
-            .sheet(isPresented: $showLogin) {
-                LoginView(store: store)
-            }
         }
         .navigationViewStyle(.stack)
         .onAppear { locator.requestPermission() }
-    }
-
-    private var loginBanner: some View {
-        Button { showLogin = true } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "person.badge.key.fill")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("未登录").font(.subheadline).bold()
-                    Text("用上汽大众账号登录，登录后即可直接控车").font(.caption2)
-                        .foregroundColor(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundColor(.secondary)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity)
-            .background(Color(.secondarySystemBackground))
-            .cornerRadius(16)
-        }
-        .buttonStyle(.plain)
     }
 
     private var metricRow: some View {
         HStack(spacing: 12) {
             infoTile(title: "剩余续航",
                      value: rangeText,
-                     note: status.rangeKm == nil ? "车况返回后自动解析" : "来自车况接口",
+                     note: "由「查看车辆状态」写入",
                      symbol: "bolt.car.fill")
             infoTile(title: "总里程",
                      value: status.odometerKm.map { "\(Int($0.rounded())) km" } ?? "—",
-                     note: store.config.isReady ? "来自车况接口" : "先完成配置",
+                     note: "由「查看车辆状态」写入",
                      symbol: "gauge.medium")
         }
     }
@@ -135,41 +103,60 @@ struct RootView: View {
         .cornerRadius(16)
     }
 
-    private var grid: some View {
+    private var primaryGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            ForEach(actions, id: \.title) { action in
-                Button { run(action.title, path: action.path) } label: {
-                    HStack(spacing: 8) {
-                        if busy == action.title {
-                            ProgressView()
-                        } else {
-                            Image(systemName: action.symbol)
-                        }
-                        Text(action.title).font(.headline)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 60)
-                    .background(Color(.secondarySystemBackground))
-                    .cornerRadius(16)
-                }
-                .disabled(busy != nil)
+            ForEach(primaryActions) { action in
+                actionButton(action, height: 64, highlight: action == .status)
             }
-            Button { run("车况", path: store.config.statusPath) } label: {
-                HStack(spacing: 8) {
-                    if busy == "车况" {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "car.fill")
-                    }
-                    Text("查车况").font(.headline)
+        }
+    }
+
+    private var secondaryGrid: some View {
+        VStack(spacing: 10) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { expandedActions.toggle() }
+            } label: {
+                HStack {
+                    Text("车窗 · 空调 · 尾门 · 引擎").font(.subheadline).bold()
+                    Spacer()
+                    Image(systemName: expandedActions ? "chevron.up" : "chevron.down")
+                        .font(.caption)
                 }
+                .padding(14)
                 .frame(maxWidth: .infinity)
-                .frame(height: 60)
                 .background(Color(.secondarySystemBackground))
                 .cornerRadius(16)
             }
-            .disabled(busy != nil)
+            .buttonStyle(.plain)
+
+            if expandedActions {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    ForEach(secondaryActions) { action in
+                        actionButton(action, height: 52, highlight: false)
+                    }
+                }
+            }
         }
+    }
+
+    private func actionButton(_ action: CarAction, height: CGFloat, highlight: Bool) -> some View {
+        Button {
+            fire(action)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: action.symbol)
+                Text(action.title).font(.headline)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background(Color(.secondarySystemBackground))
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.accentColor.opacity(highlight ? 0.35 : 0), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var locationCard: some View {
@@ -222,10 +209,39 @@ struct RootView: View {
         }
     }
 
+    /// 首次使用说明：官方把签名放在安全芯片里，我们不逆它，改走系统动作。
+    private var bridgeNote: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "bolt.badge.checkmark.fill").foregroundColor(.green)
+                Text("控车走官方桥接").font(.subheadline).bold()
+                Spacer()
+                Button("查看清单") { showSettings = true }
+                    .font(.caption)
+            }
+            Text("按钮会调用官方 App 在「快捷指令」里开放的动作（解锁、上锁、闪灯、寻车、车窗、空调、尾门、引擎）。执行时 iOS 会短暂跳到快捷指令，完成后自动回到这里。")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            Text("当前前缀：\(prefixDisplay)　例如解锁需存在快捷指令「\(ShortcutBridge.name(prefix: store.config.shortcutPrefix, action: .unlock))」")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .textSelection(.enabled)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(16)
+    }
+
+    private var prefixDisplay: String {
+        let p = store.config.shortcutPrefix.trimmingCharacters(in: .whitespacesAndNewlines)
+        return p.isEmpty ? "（无前缀）" : p
+    }
+
     private var logView: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("返回内容").font(.subheadline).bold()
+                Text("执行记录").font(.subheadline).bold()
                 Spacer()
                 if !log.isEmpty {
                     Button("清空") { log.removeAll() }.font(.caption)
@@ -233,7 +249,7 @@ struct RootView: View {
             }
 
             if log.isEmpty {
-                Text("还没有请求记录。每条指令的 HTTP 状态和返回体会显示在这里，剩余续航与坐标就是从这些返回体里自动解析出来的。")
+                Text("按下任意按钮，这里会记录调用了哪条快捷指令。")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -262,34 +278,26 @@ struct RootView: View {
         if let url { UIApplication.shared.open(url) }
     }
 
-    private func run(_ title: String, path: String) {
-        busy = title
-        let client = SVWClient(config: store.config)
-        Task {
-            do {
-                let result = try await client.call(title: title, path: path)
-                await MainActor.run {
-                    log.insert(result, at: 0)
-                    mergeStatus(from: result.body)
-                    busy = nil
-                }
-            } catch {
-                await MainActor.run {
-                    log.insert(ApiResult(title: title, status: -1, body: error.localizedDescription), at: 0)
-                    busy = nil
-                }
-            }
-        }
-    }
+    private func fire(_ action: CarAction) {
+        let shortcutName = ShortcutBridge.name(prefix: store.config.shortcutPrefix, action: action)
+        let opened = ShortcutBridge.run(prefix: store.config.shortcutPrefix, action: action)
 
-    private func mergeStatus(from body: String) {
-        let parsed = VehicleStatusParser.parse(body)
-        if let v = parsed.rangeKm { status.rangeKm = v }
-        if let v = parsed.odometerKm { status.odometerKm = v }
-        if let v = parsed.locked { status.locked = v }
-        status.doors = parsed.doors
-        status.windows = parsed.windows
-        if let v = parsed.latitude { status.latitude = v }
-        if let v = parsed.longitude { status.longitude = v }
+        // 乐观更新模型姿态：官方动作执行成功与否我们看不到，
+        // 这里只做视觉反馈，真实状态仍以官方 App 为准。
+        switch action {
+        case .unlock:      status.locked = false
+        case .lock:        status.locked = true
+        case .windowOpen:  status.windows = WindowState(frontLeft: true, frontRight: true,
+                                                        rearLeft: true, rearRight: true)
+        case .windowClose: status.windows = .closed
+        case .trunkOpen:   status.doors.trunk = true
+        case .trunkClose:  status.doors.trunk = false
+        default: break
+        }
+
+        let item = opened
+            ? ApiResult(title: shortcutName, status: 0, body: "已跳转快捷指令执行（\(action.officialTitle)）")
+            : ApiResult(title: shortcutName, status: -1, body: "无法生成跳转链接，请检查前缀设置")
+        log.insert(item, at: 0)
     }
 }
