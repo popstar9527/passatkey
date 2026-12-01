@@ -6,7 +6,7 @@
 
 ## 下载安装
 
-- **最新包（0.6.0）**：[PassatKey-0.6.0-unsigned.ipa](https://github.com/popstar9527/passatkey/releases/download/v0.6.0/PassatKey-0.6.0-unsigned.ipa)
+- **最新包（0.7.0）**：[PassatKey-0.7.0-unsigned.ipa](https://github.com/popstar9527/passatkey/releases/download/v0.7.0/PassatKey-0.7.0-unsigned.ipa)
 - **所有历史版本**：[Releases 页面](https://github.com/popstar9527/passatkey/releases)
 - 包是**未签名**的，用 Sideloadly / AltStore / SideStore 自签安装；装好后先在设置页填 baseURL、VIN、请求头和接口路径
 
@@ -16,6 +16,8 @@
 
 - 首页：解锁 / 上锁 / 鸣笛 / 闪灯 / 空调 + 车况查询，每个按钮对应一条接口路径
 - 3D 车模：**真车扫描网格**（Sketchfab「2019 Volkswagen Passat 2.0 TSI」，132,758 三角面 / 26 材质 / 22 张贴图），离线烘焙成 bin+json+png，运行时用 SceneKit 自建 SCNGeometry；四门绕铰链外摆、四窗下沉、尾门抬起、车漆换色全部照旧联动，可拖动 360° 查看
+- 手机端换模：首页车模卡片右下「模型 / 背景」，从「文件」App 直接导入 `.glb / .gltf / .usdz / .obj / .dae / .scn`，自动转向 + 缩放到 4.77 m + 贴地居中；glb/gltf 由 App 内置解析（SceneKit 不认 GLB），导入的模型存在 Documents/Models，可左滑删除
+- 背景五选一：卡片渐变 / 石墨展厅 / 深蓝夜场 / 水泥车库 / 白色影棚（整体环境色 + 地面反射率一起变）
 - 设置页：填 baseURL、VIN、整段粘贴抓包得到的请求头、六条接口路径、7 种车漆
 - 请求时把整段请求头的键值原样带上，返回的 HTTP 状态码和响应体直接显示在页面底部
 

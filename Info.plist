@@ -24,6 +24,10 @@
 	<string>用于计算车辆离你多远，只在本机计算，不会上传位置数据</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>用于计算车辆离你多远，只在本机计算，不会上传位置数据</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

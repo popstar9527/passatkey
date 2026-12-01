@@ -11,6 +11,9 @@ struct CarSceneView: UIViewRepresentable {
     var windows: WindowState
     var locked: Bool
     var paintHex: String
+    var modelKey: String
+    var modelURL: URL?
+    var backdrop: BackdropMode
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -27,12 +30,17 @@ struct CarSceneView: UIViewRepresentable {
         view.scene = controller.scene
         view.pointOfView = controller.cameraNode
         context.coordinator.controller = controller
+        controller.apply(backdrop: backdrop)
+        controller.loadModelIfNeeded(key: modelKey, url: modelURL)
         controller.apply(doors: doors, windows: windows, locked: locked, paintHex: paintHex, animated: false)
         return view
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
-        context.coordinator.controller?.apply(doors: doors, windows: windows, locked: locked, paintHex: paintHex, animated: true)
+        guard let controller = context.coordinator.controller else { return }
+        controller.apply(backdrop: backdrop)
+        controller.loadModelIfNeeded(key: modelKey, url: modelURL)
+        controller.apply(doors: doors, windows: windows, locked: locked, paintHex: paintHex, animated: true)
     }
 
     final class Coordinator {
@@ -54,7 +62,10 @@ final class CarSceneController {
     private var trunkPivot: SCNNode?
     private var trunkAngle: Float = 1.15
     private var paintMats: [SCNMaterial] = []
-    private var underglow: SCNMaterial?
+    private var floorNode: SCNFloor?
+    private var floorMat: SCNMaterial?
+    private var loadedKey = ""
+    private var currentBackdrop: BackdropMode = .card
 
     /// 默认车漆：实车那身近黑
     private var currentPaint = UIColor(red: 0.020, green: 0.021, blue: 0.024, alpha: 1)
@@ -63,7 +74,7 @@ final class CarSceneController {
         buildGround()
         buildLights()
         buildCamera()
-        buildCar()
+        loadModel(url: nil)
         scene.rootNode.addChildNode(carRoot)
     }
 
@@ -106,14 +117,56 @@ final class CarSceneController {
             gate.eulerAngles = SCNVector3(doors.trunk ? trunkAngle : 0, 0, 0)
         }
 
-        SCNTransaction.animationDuration = animated ? 0.4 : 0
-        let accent = locked
-            ? UIColor(red: 0.16, green: 0.78, blue: 0.55, alpha: 1)
-            : UIColor(red: 0.98, green: 0.55, blue: 0.18, alpha: 1)
-        underglow?.emission.contents = accent
-        underglow?.diffuse.contents = accent.withAlphaComponent(0.35)
-
         SCNTransaction.commit()
+    }
+
+    /// 切换背景（卡片渐变 / 石墨展厅 / 深蓝夜场 / 水泥车库 / 白色影棚）
+    func apply(backdrop: BackdropMode) {
+        guard backdrop != currentBackdrop else { return }
+        currentBackdrop = backdrop
+        if let gradient = backdrop.gradient {
+            scene.background.contents = Self.gradientImage(top: gradient.0, bottom: gradient.1)
+        } else {
+            scene.background.contents = nil
+        }
+        floorMat?.diffuse.contents = backdrop.floorColor
+        floorNode?.reflectivity = backdrop.floorReflectivity
+    }
+
+    /// 模型变了才重建车体
+    func loadModelIfNeeded(key: String, url: URL?) {
+        guard key != loadedKey else { return }
+        loadedKey = key
+        loadModel(url: url)
+    }
+
+    private func loadModel(url: URL?) {
+        for child in carRoot.childNodes { child.removeFromParentNode() }
+        doorPivots.removeAll()
+        doorAngles.removeAll()
+        glassNodes.removeAll()
+        glassClosedY.removeAll()
+        trunkPivot = nil
+        paintMats.removeAll()
+        if let url {
+            buildImported(url: url)
+        } else {
+            buildBuiltin()
+        }
+    }
+
+    private static func gradientImage(top: UIColor, bottom: UIColor) -> UIImage {
+        let size = CGSize(width: 8, height: 256)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { ctx in
+            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                      colors: [top.cgColor, bottom.cgColor] as CFArray,
+                                      locations: [0, 1])
+            ctx.cgContext.drawLinearGradient(gradient!,
+                                             start: CGPoint(x: 0, y: 0),
+                                             end: CGPoint(x: 0, y: size.height),
+                                             options: [])
+        }
     }
 
     // MARK: 地面与灯光
@@ -128,22 +181,9 @@ final class CarSceneController {
         mat.metalness.contents = 0.2
         mat.lightingModel = .physicallyBased
         floor.materials = [mat]
+        floorNode = floor
+        floorMat = mat
         scene.rootNode.addChildNode(SCNNode(geometry: floor))
-
-        let glowMat = SCNMaterial()
-        glowMat.lightingModel = .constant
-        glowMat.diffuse.contents = UIColor(red: 0.16, green: 0.78, blue: 0.55, alpha: 0.35)
-        glowMat.emission.contents = UIColor(red: 0.16, green: 0.78, blue: 0.55, alpha: 1)
-        glowMat.writesToDepthBuffer = false
-        underglow = glowMat
-
-        // 车长沿 Z：2.0 宽（X）× 4.6 长（Z）
-        let glowBox = SCNBox(width: 2.02, height: 0.012, length: 4.62, chamferRadius: 0.16)
-        glowBox.materials = [glowMat]
-        let glowNode = SCNNode(geometry: glowBox)
-        glowNode.position = SCNVector3(0, 0.014, 0)
-        glowNode.renderingOrder = 5
-        scene.rootNode.addChildNode(glowNode)
 
         let blobMat = SCNMaterial()
         blobMat.lightingModel = .constant
@@ -257,7 +297,7 @@ final class CarSceneController {
 
     // MARK: 真车网格
 
-    private func buildCar() {
+    private func buildBuiltin() {
         guard let asset = PassatAssetLoader.load() else {
             buildFallbackBody()
             return
@@ -318,6 +358,35 @@ final class CarSceneController {
         for (name, node) in nodes {
             if node.parent == nil { carRoot.addChildNode(node) }
         }
+    }
+
+    /// 用户上传的模型：自动转向、按最长边缩放到 4.77 m、贴地居中
+    private func buildImported(url: URL) {
+        guard let result = ModelLoader.load(url: url) else {
+            buildFallbackBody()
+            return
+        }
+
+        let spin = SCNNode()
+        spin.addChildNode(result.node)
+        if result.size.x > result.size.z {
+            spin.eulerAngles = SCNVector3(0, Float.pi / 2, 0)
+        }
+
+        let holder = SCNNode()
+        holder.addChildNode(spin)
+        guard let (mn, mx) = ModelLoader.extents(holder) else {
+            buildFallbackBody()
+            return
+        }
+
+        let length = max(mx.z - mn.z, 0.01)
+        let scale = 4.77 / length
+        holder.scale = SCNVector3(scale, scale, scale)
+        holder.position = SCNVector3(-(mn.x + mx.x) / 2 * scale,
+                                     -mn.y * scale + 0.012,
+                                     -(mn.z + mx.z) / 2 * scale)
+        carRoot.addChildNode(holder)
     }
 
     /// 资产缺失时的兜底车身，保证界面不空
@@ -718,6 +787,9 @@ struct CarModelView: View {
     var rangeText: String
     var distanceText: String
 
+    @ObservedObject private var modelStore = ModelStore.shared
+    @State private var showModelSheet = false
+
     private var accent: Color {
         locked ? Color(red: 0.16, green: 0.78, blue: 0.55) : Color(red: 0.98, green: 0.55, blue: 0.18)
     }
@@ -744,13 +816,42 @@ struct CarModelView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
 
-                CarSceneView(doors: doors, windows: windows, locked: locked, paintHex: paintHex)
+                CarSceneView(doors: doors, windows: windows, locked: locked, paintHex: paintHex,
+                             modelKey: modelStore.modelKey,
+                             modelURL: modelStore.currentURL,
+                             backdrop: modelStore.backdrop)
                     .frame(height: 208)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
                 HStack(spacing: 6) {
-                    Text("拖动可 360° 查看")
-                    Text("· 网格 Ddiaz Design / CC BY-NC-SA 4.0")
+                    Image(systemName: "cube.transparent").font(.caption2)
+                    Text(modelStore.current.name).lineLimit(1)
+                    if modelStore.current.isBuiltin {
+                        Text("· Ddiaz Design / CC BY-NC-SA 4.0").lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Menu {
+                        Button { showModelSheet = true } label: {
+                            Label("换模型 / 导入", systemImage: "square.and.arrow.down")
+                        }
+                        Menu {
+                            ForEach(BackdropMode.allCases) { mode in
+                                Button { modelStore.setBackdrop(mode) } label: {
+                                    Label(mode.title,
+                                          systemImage: modelStore.backdrop == mode ? "checkmark" : mode.symbol)
+                                }
+                            }
+                        } label: {
+                            Label("背景：\(modelStore.backdrop.title)", systemImage: "photo.fill")
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "slider.horizontal.3")
+                            Text("模型 / 背景")
+                        }
+                        .font(.caption2)
+                        .foregroundColor(.white.opacity(0.6))
+                    }
                 }
                 .font(.caption2)
                 .foregroundColor(.white.opacity(0.35))
@@ -767,6 +868,9 @@ struct CarModelView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 22).stroke(accent.opacity(0.3), lineWidth: 1)
         )
+        .sheet(isPresented: $showModelSheet) {
+            ModelPickerView(store: modelStore)
+        }
     }
 
     private func metric(_ value: String, _ caption: String) -> some View {
