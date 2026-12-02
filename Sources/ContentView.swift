@@ -6,14 +6,16 @@ struct RootView: View {
     @StateObject private var store = ConfigStore()
     @StateObject private var nokey = NokeyStore()
     @StateObject private var locator = LocationService()
+
     @State private var showSettings = false
+    @State private var showLogin = false
+    @State private var tab = 0
     @State private var log: [ApiResult] = []
     @State private var status = VehicleStatus.empty
     @State private var expandedActions = false
     @State private var busy: CarAction?
     @State private var online: Int?
     @State private var lastTalk: Date?
-    @State private var showLogin = false
     @State private var vehicles: [VehicleSummary] = []
 
     private var rangeText: String {
@@ -33,6 +35,11 @@ struct RootView: View {
         return online == 1 ? "在线" : "休眠"
     }
 
+    private var onlineColor: Color {
+        guard let online else { return .secondary }
+        return online == 1 ? .green : .orange
+    }
+
     private var lastTalkText: String {
         guard let lastTalk else { return "还没连过钥匙服务器" }
         let f = DateFormatter()
@@ -40,199 +47,298 @@ struct RootView: View {
         return "上次通信 " + f.string(from: lastTalk)
     }
 
-    private var primaryActions: [CarAction] {
-        [.unlock, .lock, .flash, .find, .status]
+    private var vehicleTitle: String {
+        let name = nokey.credential.vehicleName
+        return name.isEmpty ? "我的车" : name
     }
 
+    private var vehicleSubtitle: String {
+        let model = nokey.credential.vehicleModelName
+        return model.isEmpty ? "上汽大众" : model
+    }
+
+    private var primaryActions: [CarAction] { [.unlock, .lock, .trunkOpen, .find] }
+
     private var secondaryActions: [CarAction] {
-        [.windowOpen, .windowClose, .trunkOpen, .trunkClose,
-         .climateOn, .climateOff, .engineOn, .engineOff]
+        [.windowOpen, .windowClose, .climateOn, .climateOff,
+         .engineOn, .engineOff, .trunkClose, .flash, .status]
     }
 
     var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(spacing: 18) {
-                    CarModelView(doors: status.doors,
-                                 windows: status.windows,
-                                 locked: status.locked ?? true,
-                                 paintHex: store.config.paintHex,
-                                 rangeText: rangeText,
-                                 distanceText: distanceText)
-
-                    metricRow
-                    primaryGrid
-                    secondaryGrid
-                    locationCard
-                    linkCard
-                    logView
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-            }
-            .navigationTitle("帕萨特车控")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    if !nokey.credential.isReady {
-                        Button("登录") { showLogin = true }
-                            .font(.headline)
-                    }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape.fill")
-                    }
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView(store: store, nokey: nokey)
-            }
-            .sheet(isPresented: $showLogin) {
-                LoginView(nokey: nokey) { cred, cars in
-                    vehicles = cars
-                    refreshState()
-                }
-            }
+        TabView(selection: $tab) {
+            carPage.tag(0)
+            locationPage.tag(1)
+            logPage.tag(2)
         }
-        .navigationViewStyle(.stack)
         .onAppear { locator.requestPermission() }
-    }
-
-    private var metricRow: some View {
-        HStack(spacing: 12) {
-            infoTile(title: "车辆状态",
-                     value: onlineText,
-                     note: lastTalkText,
-                     symbol: online == 1 ? "wifi" : "moon.zzz.fill")
-            infoTile(title: "总里程",
-                     value: status.odometerKm.map { "\(Int($0.rounded())) km" } ?? "—",
-                     note: "钥匙服务器",
-                     symbol: "gauge.medium")
-        }
-    }
-
-    private func infoTile(title: String, value: String, note: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.caption)
-                Text(title).font(.caption)
+        .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
+        .sheet(isPresented: $showLogin) {
+            LoginView(nokey: nokey) { _, cars in
+                vehicles = cars
+                refreshState()
             }
-            .foregroundColor(.secondary)
-            Text(value).font(.system(size: 22, weight: .semibold, design: .rounded))
-            Text(note).font(.caption2).foregroundColor(.secondary).lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(16)
     }
 
-    private var primaryGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+    // MARK: - 车辆页
+
+    private var carPage: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                header
+
+                hero
+
+                if !nokey.credential.isReady {
+                    loginBanner
+                }
+
+                quickRow
+                statusGrid
+                morePanel
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 20)
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
+    }
+
+    private var topBar: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(vehicleTitle).font(.headline)
+                Text(vehicleSubtitle).font(.caption).foregroundColor(.secondary)
+            }
+            Spacer()
+            HStack(spacing: 5) {
+                Circle().fill(onlineColor).frame(width: 7, height: 7)
+                Text(onlineText).font(.caption2).foregroundColor(.secondary)
+            }
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape.fill").font(.footnote)
+            }
+            .padding(.leading, 6)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "car.side.fill").font(.caption2)
+            Text(lastTalkText).font(.caption2)
+            Spacer()
+            if let expire = nokey.credential.expireDate {
+                Text("凭据至 " + Self.dateText(expire)).font(.caption2)
+            }
+        }
+        .foregroundColor(.secondary)
+            .padding(.top, 4)
+    }
+
+    private var hero: some View {
+        ZStack(alignment: .bottom) {
+            CarModelView(doors: status.doors,
+                         windows: status.windows,
+                         locked: status.locked ?? true,
+                         paintHex: store.config.paintHex,
+                         rangeText: rangeText,
+                         distanceText: distanceText)
+                .frame(height: 300)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+
+            HStack(spacing: 18) {
+                heroMetric("续航", rangeText)
+                heroMetric("里程", status.odometerKm.map { "\(Int($0.rounded())) km" } ?? "—")
+                heroMetric("距你", distanceText)
+            }
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .background(.ultraThinMaterial, in: Capsule())
+            .padding(.bottom, 12)
+        }
+    }
+
+    private func heroMetric(_ cap: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(cap).font(.system(size: 9)).foregroundColor(.secondary)
+            Text(value).font(.system(size: 13, weight: .semibold, design: .rounded))
+        }
+    }
+
+    private var loginBanner: some View {
+        Button { showLogin = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "person.crop.circle.badge.exclamationmark")
+                    .foregroundColor(.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("还没登录").font(.subheadline).bold()
+                    Text("手机号 + 短信验证码，登录后就能控车").font(.caption2).foregroundColor(.secondary)
+                }
+                Spacer()
+                Text("去登录").font(.footnote).bold()
+            }
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var quickRow: some View {
+        HStack(spacing: 10) {
             ForEach(primaryActions) { action in
-                actionButton(action, height: 64, highlight: action == .status)
+                Button { fire(action) } label: {
+                    VStack(spacing: 7) {
+                        ZStack {
+                            Circle()
+                                .fill(Color(.secondarySystemGroupedBackground))
+                                .frame(width: 54, height: 54)
+                            if busy == action {
+                                ProgressView().scaleEffect(0.7)
+                            } else {
+                                Image(systemName: action.symbol)
+                                    .font(.system(size: 21, weight: .semibold))
+                                    .foregroundColor(.accentColor)
+                            }
+                        }
+                        Text(action.title).font(.caption2).foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+                .disabled(busy != nil)
             }
         }
     }
 
-    private var secondaryGrid: some View {
+    private var statusGrid: some View {
         VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                statusCell("门锁", (status.locked ?? true) ? "已锁" : "未锁",
+                           (status.locked ?? true) ? "lock.fill" : "lock.open.fill")
+                statusCell("车窗", windowSummary, "rectangle.split.3x1")
+            }
+            HStack(spacing: 10) {
+                statusCell("尾门", status.doors.trunk ? "已开" : "关闭", "car.rear")
+                statusCell("车辆", onlineText, "antenna.radiowaves.left.and.right")
+            }
+        }
+    }
+
+    private var windowSummary: String {
+        status.windows.openCount == 0 ? "全关" : "\(status.windows.openCount) 扇开"
+    }
+
+    private func statusCell(_ title: String, _ value: String, _ symbol: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.footnote).foregroundColor(.secondary).frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.caption2).foregroundColor(.secondary)
+                Text(value).font(.footnote).bold()
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var morePanel: some View {
+        VStack(spacing: 0) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { expandedActions.toggle() }
             } label: {
                 HStack {
-                    Text("车窗 · 空调 · 尾门 · 引擎").font(.subheadline).bold()
+                    Text("更多功能").font(.subheadline).bold()
                     Spacer()
-                    Image(systemName: expandedActions ? "chevron.up" : "chevron.down")
-                        .font(.caption)
+                    Text("\(nokey.credential.commands.filter { !$0.value.isEmpty }.count)/\(CarAction.allCases.count) 条可用")
+                        .font(.caption2).foregroundColor(.secondary)
+                    Image(systemName: expandedActions ? "chevron.up" : "chevron.down").font(.caption2)
                 }
                 .padding(14)
-                .frame(maxWidth: .infinity)
-                .background(Color(.secondarySystemBackground))
-                .cornerRadius(16)
             }
             .buttonStyle(.plain)
 
             if expandedActions {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                Divider().padding(.horizontal, 14)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(secondaryActions) { action in
-                        actionButton(action, height: 52, highlight: false)
+                        Button { fire(action) } label: {
+                            HStack(spacing: 8) {
+                                if busy == action {
+                                    ProgressView().scaleEffect(0.6)
+                                } else {
+                                    Image(systemName: action.symbol).font(.footnote)
+                                }
+                                Text(action.title).font(.footnote)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 10)
+                            .padding(.horizontal, 12)
+                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(busy != nil)
                     }
                 }
+                .padding(14)
             }
         }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func actionButton(_ action: CarAction, height: CGFloat, highlight: Bool) -> some View {
-        Button {
-            fire(action)
-        } label: {
-            HStack(spacing: 8) {
-                if busy == action {
-                    ProgressView().scaleEffect(0.7)
-                } else {
-                    Image(systemName: action.symbol)
-                }
-                Text(action.title).font(.headline)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .background(Color(.secondarySystemBackground))
-            .cornerRadius(16)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.accentColor.opacity(highlight ? 0.35 : 0), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .disabled(busy != nil)
-    }
+    // MARK: - 位置页
 
-    private var locationCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "location.fill").foregroundColor(.blue)
-                Text("车辆定位").font(.subheadline).bold()
-                Spacer()
-                Text(locatorNote).font(.caption2).foregroundColor(.secondary)
-            }
+    private var locationPage: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "location.fill").foregroundColor(.blue)
+                        Text("车辆位置").font(.subheadline).bold()
+                        Spacer()
+                        Text(locatorNote).font(.caption2).foregroundColor(.secondary)
+                    }
+                    Text(coordinateText)
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundColor(.secondary)
+                        .textSelection(.enabled)
+                    Text("距你 \(distanceText)").font(.footnote).foregroundColor(.secondary)
 
-            Text(coordinateText)
-                .font(.system(.footnote, design: .monospaced))
-                .foregroundColor(.secondary)
-                .textSelection(.enabled)
-
-            HStack(spacing: 10) {
-                Text("距你 \(distanceText)")
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-
-                Spacer()
-
-                if locator.authorization == .notDetermined {
-                    Button("允许定位") { locator.requestPermission() }
-                        .font(.footnote)
-                }
-
-                if status.coordinate != nil {
-                    Button {
-                        openInMaps()
-                    } label: {
-                        Label("地图", systemImage: "map.fill")
-                            .font(.footnote)
+                    HStack(spacing: 12) {
+                        if locator.authorization == .notDetermined {
+                            Button("允许定位") { locator.requestPermission() }.font(.footnote)
+                        }
+                        if status.coordinate != nil {
+                            Button { openInMaps() } label: {
+                                Label("在地图里看", systemImage: "map.fill").font(.footnote)
+                            }
+                        }
                     }
                 }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+
+                Button { refreshState() } label: {
+                    HStack {
+                        if busy == .status { ProgressView().scaleEffect(0.7) }
+                        Text(busy == .status ? "正在向车取数据…" : "刷新车况")
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 46)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+                .disabled(busy != nil)
             }
+            .padding(16)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(16)
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 
     private var coordinateText: String {
-        guard let car = status.coordinate else { return "车位坐标来自「查车况」，车在休眠时取不到" }
+        guard let car = status.coordinate else { return "车在休眠时取不到坐标，先刷新一次车况" }
         return String(format: "%.5f, %.5f", car.latitude, car.longitude)
     }
 
@@ -244,119 +350,49 @@ struct RootView: View {
         }
     }
 
-    /// 账号与车辆：登录后自动带出账号下的车，换车只重登一次。
-    private var linkCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: nokey.credential.isReady
-                      ? "person.crop.circle.badge.checkmark"
-                      : "person.crop.circle.badge.exclamationmark")
-                    .foregroundColor(nokey.credential.isReady ? .green : .orange)
-                Text(nokey.credential.isReady ? "已登录上汽大众账号" : "还没登录")
-                    .font(.subheadline).bold()
-                Spacer()
-                Button(nokey.credential.isReady ? "换账号" : "去登录") { showLogin = true }
-                    .font(.caption)
-                Button("凭据") { showSettings = true }
-                    .font(.caption)
-            }
+    // MARK: - 记录页
 
-            if nokey.credential.isReady {
-                if !vehicles.isEmpty {
-                    Menu {
-                        ForEach(vehicles) { v in
-                            Button {
-                                select(v)
-                            } label: {
-                                Text("\(v.name)　\(v.modelName)")
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(currentVehicleText)
-                            Image(systemName: "chevron.down").font(.caption2)
-                        }
-                        .font(.footnote)
+    private var logPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("执行记录").font(.subheadline).bold()
+                    Spacer()
+                    if !log.isEmpty { Button("清空") { log.removeAll() }.font(.caption) }
+                }
+                if log.isEmpty {
+                    Text("按下按钮，这里会记录服务器返回的结果。")
+                        .font(.caption).foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                }
+                ForEach(log) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.summary).font(.caption).bold()
+                            .foregroundColor(item.ok ? .green : .red)
+                        Text(item.body)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundColor(.secondary)
+                            .textSelection(.enabled)
                     }
-                } else {
-                    Text(currentVehicleText).font(.footnote)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                 }
-
-                Text("车号 \(nokey.credential.sn)　指令 \(nokey.credential.commands.count)/\(CarAction.allCases.count) 条已配")
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                    .textSelection(.enabled)
-                if let expire = nokey.credential.expireDate {
-                    Text("凭据有效至 " + Self.dateText(expire))
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
-            } else {
-                Text("用手机号收短信验证码登录，登录后自动拿到车控凭据和账号下的车。以后换车不用改代码，重新登录一次就行。")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
             }
+            .padding(16)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(16)
-    }
-
-    private var currentVehicleText: String {
-        let name = nokey.credential.vehicleName.isEmpty ? "我的车" : nokey.credential.vehicleName
-        let model = nokey.credential.vehicleModelName
-        return model.isEmpty ? name : "\(name) · \(model)"
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 
     private static func dateText(_ date: Date) -> String {
         let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
+        f.dateFormat = "MM-dd"
         return f.string(from: date)
     }
 
-    private func select(_ vehicle: VehicleSummary) {
-        var cred = nokey.credential
-        cred.sn = vehicle.sn
-        cred.vehicleName = vehicle.name
-        cred.vehicleModelName = vehicle.modelName
-        nokey.credential = cred
-        refreshState()
-    }
-
-    private var logView: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("执行记录").font(.subheadline).bold()
-                Spacer()
-                if !log.isEmpty {
-                    Button("清空") { log.removeAll() }.font(.caption)
-                }
-            }
-
-            if log.isEmpty {
-                Text("按下按钮，这里会记录服务器返回的结果。")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-
-            ForEach(log) { item in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.summary)
-                        .font(.caption).bold()
-                        .foregroundColor(item.ok ? .green : .red)
-                    Text(item.body)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundColor(.secondary)
-                        .textSelection(.enabled)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.secondarySystemBackground))
-                .cornerRadius(12)
-            }
-        }
-    }
+    // MARK: - 动作
 
     private func openInMaps() {
         guard let car = status.coordinate else { return }
@@ -367,7 +403,7 @@ struct RootView: View {
     private func push(_ item: ApiResult) {
         DispatchQueue.main.async {
             log.insert(item, at: 0)
-            if log.count > 20 { log.removeLast(log.count - 20) }
+            if log.count > 30 { log.removeLast(log.count - 30) }
         }
     }
 
@@ -379,13 +415,13 @@ struct RootView: View {
         }
         guard busy == nil else { return }
         if !cred.isReady {
-            push(ApiResult(title: action.title, status: 999, body: "还没登录，先在首页用手机号登录一次"))
+            push(ApiResult(title: action.title, status: 999, body: "还没登录，先用手机号登录一次"))
+            showLogin = true
             return
         }
         if (cred.commands[action.rawValue] ?? "").isEmpty {
-            push(ApiResult(title: action.title,
-                           status: 999,
-                           body: "这条指令的编码还没确认，等抓到官方 App 的一次请求后填进设置。"))
+            push(ApiResult(title: action.title, status: 999,
+                           body: "这条指令的编码还没确认。抓一次官方 App 的同名操作，把 commandValue 填进设置页即可。"))
             return
         }
         busy = action
@@ -400,7 +436,7 @@ struct RootView: View {
                     case .unlock: status.locked = false
                     case .lock: status.locked = true
                     case .windowOpen: status.windows = WindowState(frontLeft: true, frontRight: true,
-                                                                   rearLeft: true, rearRight: true)
+                                                                  rearLeft: true, rearRight: true)
                     case .windowClose: status.windows = .closed
                     case .trunkOpen: status.doors.trunk = true
                     case .trunkClose: status.doors.trunk = false
@@ -433,7 +469,7 @@ struct RootView: View {
                 push(ApiResult(title: "查车况",
                                status: reply.code,
                                body: reply.ok
-                                   ? "在线状态 \(reply.onlineStatus ?? -1)，车窗/门锁数据解析待接入"
+                                   ? "在线状态 \(reply.onlineStatus ?? -1)，车窗与门锁的逐字节解析还在接"
                                    : "\(reply.code) · \(reply.message)"))
             } catch {
                 await MainActor.run { busy = nil }
