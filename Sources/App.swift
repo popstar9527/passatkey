@@ -20,31 +20,33 @@ struct PassatKeyApp: App {
 /// 之后没活到那一步（崩过或者被系统杀掉），就自动回落原生界面，
 /// 免得一直闪退又没法改设置。
 struct AppRoot: View {
-    @AppStorage("svw.passatkey.shell") private var useShell: Bool
+    @AppStorage("svw.passatkey.shell") private var useShell = true
     @StateObject private var store = NokeyStore()
-
-    init() {
-        let defaults = UserDefaults.standard
-        var shell = true
-        if let stored = defaults.object(forKey: "svw.passatkey.shell") as? Bool { shell = stored }
-
-        if defaults.bool(forKey: "svw.passatkey.shellBoot") {
-            shell = false
-            defaults.set(false, forKey: "svw.passatkey.shell")
-            defaults.set(false, forKey: "svw.passatkey.shellBoot")
-        } else if shell {
-            defaults.set(true, forKey: "svw.passatkey.shellBoot")
-        }
-        _useShell = AppStorage(wrappedValue: shell, "svw.passatkey.shell")
-    }
+    @State private var decided = false
 
     var body: some View {
         Group {
-            if useShell {
-                WebShellScreen(store: store)
+            if decided {
+                if useShell {
+                    WebShellScreen(store: store)
+                } else {
+                    RootView(nokey: store)
+                }
             } else {
-                RootView(nokey: store)
+                Color.black.ignoresSafeArea()
             }
+        }
+        .onAppear {
+            // 先判断再决定这一帧造哪个界面，崩溃过的手机上不会再进壳
+            let defaults = UserDefaults.standard
+            if defaults.bool(forKey: "svw.passatkey.shellBoot") {
+                useShell = false
+                defaults.set(false, forKey: "svw.passatkey.shell")
+                defaults.set(false, forKey: "svw.passatkey.shellBoot")
+            } else if useShell {
+                defaults.set(true, forKey: "svw.passatkey.shellBoot")
+            }
+            decided = true
         }
     }
 }
