@@ -65,11 +65,11 @@ struct SettingsView: View {
                 }
 
                 Section(header: Text("3D 车模"),
-                        footer: Text(orbitStage.isEmpty ? "默认用的是保守的那套网格。打开下面的开关，切到第三方那台带关节的整车模型：四门、引擎盖、尾门都能各自转动。" : "上次车模构建停在：\(orbitStage)")) {
+                        footer: Text(orbitStage.isEmpty ? "默认就是 ID-Control 那台带关节的 Passat B8。关掉会退回保守的那套网格。" : "上次车模构建停在：\(orbitStage)")) {
                     Toggle(isOn: $useOrbitModel) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("高精度带关节车模")
-                            Text("37 万面、24 张贴图。切到车辆页后重建视图生效。")
+                            Text("带关节的 Passat B8")
+                            Text("27 万面、24 张贴图，四门、引擎盖、尾门各自转动")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }

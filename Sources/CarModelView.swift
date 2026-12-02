@@ -77,6 +77,11 @@ final class CarSceneController {
         buildCamera()
         loadModel(url: nil)
         scene.rootNode.addChildNode(carRoot)
+        // 一上来就得有背景，否则 SCNView 是透明的，浅色页面会从车模卡片里透出来
+        if let gradient = currentBackdrop.gradient {
+            scene.background.contents = Self.gradientImage(top: gradient.0, bottom: gradient.1)
+        }
+        floorMat?.diffuse.contents = currentBackdrop.floorColor
     }
 
     // MARK: 状态驱动
@@ -369,18 +374,14 @@ final class CarSceneController {
     }
 
     /// 带关节的第三方车模：节点层级原样保留，四门 / 引擎盖 / 尾门各绕自己的铰链转
-    private func buildOrbit(_ asset: OrbitLoader.Asset) {
-        // 节点树必须克隆：同一个节点不能同时挂在两个场景里，
-        // SwiftUI 重建视图时会再调用一次，直接挂缓存的原树会被 SceneKit 判为非法父子关系。
-        let tree = asset.root.clone()
+    private func buildOrbit(_ asset: OrbitAsset) {
+        // 几何是共享的、节点是新建的。每次重建视图都造一棵新树，
+        // 不会出现「同一个节点挂到第二个场景」那种非法父子关系。
+        let tree = asset.makeTree()
         let holder = SCNNode()
-        holder.addChildNode(tree)
+        holder.addChildNode(tree.root)
         holder.position = SCNVector3(0, 0.012, 0)
         carRoot.addChildNode(holder)
-
-        func joint(_ name: String) -> SCNNode? {
-            tree.childNode(withName: "joint_" + name, recursively: true)
-        }
 
         let map: [(DoorSlot, String, Float)] = [
             (.frontLeft, "frontLeft", -1.05),
@@ -389,24 +390,23 @@ final class CarSceneController {
             (.rearRight, "rearRight", 1.05)
         ]
         for (slot, name, angle) in map {
-            if let node = joint(name) {
+            if let node = tree.joints[name] {
                 doorPivots[slot] = node
                 doorAngles[slot] = angle
             }
         }
-        if let gate = joint("tailgate") {
+        if let gate = tree.joints["tailgate"] {
             trunkPivot = gate
             trunkAngle = 1.15
         }
-        hoodPivot = joint("hood")
+        hoodPivot = tree.joints["hood"]
 
         // 车漆：这台模型的 carpaint 材质是单独一层，换漆时只动它
-        paintMats.append(contentsOf: asset.paint)
-        for mat in asset.paint {
+        paintMats.append(contentsOf: tree.paint)
+        for mat in tree.paint {
             mat.diffuse.contents = currentPaint
             mat.metalness.contents = 0.85
             mat.roughness.contents = 0.22
-            mat.clearCoat.contents = 1.0
         }
     }
 

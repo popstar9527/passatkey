@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreLocation
+import MapKit
 import UIKit
 
 struct RootView: View {
@@ -68,7 +69,7 @@ struct RootView: View {
         return model.isEmpty ? "上汽大众" : model
     }
 
-    private var primaryActions: [CarAction] { [.unlock, .lock, .trunkOpen, .find] }
+    private var primaryActions: [CarAction] { [.unlock, .lock, .find, .flash] }
 
     /// 签到卡片：天数从 mos 读，签到动作本身在官方页面完成
     private var signCard: some View {
@@ -101,7 +102,7 @@ struct RootView: View {
 
     private var secondaryActions: [CarAction] {
         [.windowOpen, .windowClose, .climateOn, .climateOff,
-         .engineOn, .engineOff, .trunkClose, .flash, .status]
+         .engineOn, .engineOff, .flash, .status]
     }
 
     var body: some View {
@@ -252,7 +253,7 @@ struct RootView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.bar)
+        .background(Color(.systemGroupedBackground))
     }
 
     private var header: some View {
@@ -277,7 +278,6 @@ struct RootView: View {
                          rangeText: rangeText,
                          distanceText: distanceText)
                 .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
 
             HStack(spacing: 18) {
                 heroMetric("续航", rangeText)
@@ -289,6 +289,13 @@ struct RootView: View {
             .background(.ultraThinMaterial, in: Capsule())
             .padding(.bottom, 12)
         }
+        .background(
+            LinearGradient(colors: [Color(red: 0.118, green: 0.128, blue: 0.145),
+                                    Color(red: 0.038, green: 0.041, blue: 0.048)],
+                           startPoint: .top,
+                           endPoint: .bottom)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
     private func heroMetric(_ cap: String, _ value: String) -> some View {
@@ -448,12 +455,18 @@ struct RootView: View {
                             Button { openInMaps() } label: {
                                 Label("在地图里看", systemImage: "map.fill").font(.footnote)
                             }
+                            Button { navigateToCar() } label: {
+                                Label("导航到车", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                                    .font(.footnote)
+                            }
                         }
                     }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+
+                mapCard
 
                 Button { refreshState() } label: {
                     HStack {
@@ -534,6 +547,50 @@ struct RootView: View {
         if let url { UIApplication.shared.open(url) }
     }
 
+    /// 直接给一条以车为终点的驾车路线
+    private func navigateToCar() {
+        guard let car = status.coordinate else { return }
+        let url = URL(string: "http://maps.apple.com/?daddr=\(car.latitude),\(car.longitude)&dirflg=d")
+        if let url { UIApplication.shared.open(url) }
+    }
+
+    /// 小地图：蓝点是车，绿点是你自己
+    private var mapCard: some View {
+        Group {
+            if let car = status.coordinate {
+                Map(coordinateRegion: .constant(MKCoordinateRegion(
+                        center: CLLocationCoordinate2D(latitude: car.latitude, longitude: car.longitude),
+                        span: MKCoordinateSpan(latitudeDelta: 0.0032, longitudeDelta: 0.0032))),
+                    annotationItems: mapPins) { pin in
+                    MapMarker(coordinate: pin.coordinate, tint: pin.tint)
+                }
+                .frame(height: 230)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "map").font(.title3).foregroundColor(.secondary)
+                    Text("车在休眠时取不到坐标，先刷新一次车况")
+                        .font(.caption2).foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 230)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+    }
+
+    private var mapPins: [MapPin] {
+        var out: [MapPin] = []
+        if let car = status.coordinate {
+            out.append(MapPin(coordinate: CLLocationCoordinate2D(latitude: car.latitude, longitude: car.longitude),
+                              tint: .blue))
+        }
+        if let me = locator.location {
+            out.append(MapPin(coordinate: me.coordinate, tint: .green))
+        }
+        return out
+    }
+
     private func push(_ item: ApiResult) {
         DispatchQueue.main.async {
             log.insert(item, at: 0)
@@ -578,8 +635,6 @@ struct RootView: View {
                     case .windowOpen: status.windows = WindowState(frontLeft: true, frontRight: true,
                                                                   rearLeft: true, rearRight: true)
                     case .windowClose: status.windows = .closed
-                    case .trunkOpen: status.doors.trunk = true
-                    case .trunkClose: status.doors.trunk = false
                     default: break
                     }
                 }
@@ -620,4 +675,11 @@ struct RootView: View {
             }
         }
     }
+}
+
+/// 地图上的一个点
+struct MapPin: Identifiable {
+    let id = UUID()
+    let coordinate: CLLocationCoordinate2D
+    let tint: Color
 }

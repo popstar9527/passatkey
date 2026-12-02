@@ -13,6 +13,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             UserDefaults.standard.set(true, forKey: "svw.passatkey.autoSign")
             UserDefaults.standard.set(true, forKey: "svw.passatkey.defaultsDone")
         }
+        // 这台带关节的 Passat B8 从 1.8.0 起是默认车模，设置页里还能切回保守网格
+        if !UserDefaults.standard.bool(forKey: "svw.passatkey.orbitDefaulted") {
+            UserDefaults.standard.set(true, forKey: "svw.passatkey.orbitModel")
+            UserDefaults.standard.set(true, forKey: "svw.passatkey.orbitDefaulted")
+        }
 
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshID, using: nil) { task in
             guard let refresh = task as? BGAppRefreshTask else {

@@ -7,7 +7,6 @@ import UIKit
 enum CarAction: String, CaseIterable, Identifiable {
     case unlock, lock, flash, find
     case windowOpen, windowClose
-    case trunkOpen, trunkClose
     case climateOn, climateOff
     case engineOn, engineOff
     case status
@@ -23,8 +22,6 @@ enum CarAction: String, CaseIterable, Identifiable {
         case .find:        return "寻车"
         case .windowOpen:  return "打开车窗"
         case .windowClose: return "关闭车窗"
-        case .trunkOpen:   return "打开尾门"
-        case .trunkClose:  return "关闭尾门"
         case .climateOn:   return "打开空调"
         case .climateOff:  return "关闭空调"
         case .engineOn:    return "打开引擎"
@@ -41,8 +38,6 @@ enum CarAction: String, CaseIterable, Identifiable {
         case .find:        return "location.circle.fill"
         case .windowOpen:  return "arrow.up.square.fill"
         case .windowClose: return "arrow.down.square.fill"
-        case .trunkOpen:   return "cabinet.fill"
-        case .trunkClose:  return "cabinet"
         case .climateOn:   return "snowflake"
         case .climateOff:  return "wind"
         case .engineOn:    return "engine.combustion.fill"

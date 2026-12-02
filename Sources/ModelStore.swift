@@ -77,7 +77,8 @@ enum BackdropMode: String, CaseIterable, Identifiable, Codable {
     var gradient: (UIColor, UIColor)? {
         switch self {
         case .card:
-            return nil
+            return (UIColor(red: 0.118, green: 0.128, blue: 0.145, alpha: 1),
+                    UIColor(red: 0.038, green: 0.041, blue: 0.048, alpha: 1))
         case .graphite:
             return (UIColor(red: 0.13, green: 0.14, blue: 0.16, alpha: 1),
                     UIColor(red: 0.015, green: 0.017, blue: 0.020, alpha: 1))
