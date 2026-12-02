@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var copied: String?
     @AppStorage("svw.passatkey.orbitModel") private var useOrbitModel = false
     @AppStorage("svw.passatkey.compact") private var compactMode = false
+    @AppStorage("svw.passatkey.autoSign") private var autoSign = false
     @AppStorage("svw.passatkey.orbitStage") private var orbitStage = ""
     private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
@@ -24,6 +25,14 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("精简模式")
                             Text("只要车控和签到")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $autoSign) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("每日自动签到")
+                            Text("开 App 时自动进签到页并点签到")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }

@@ -18,6 +18,9 @@ struct RootView: View {
     @State private var lastTalk: Date?
     @State private var vehicles: [VehicleSummary] = []
     @AppStorage("svw.passatkey.compact") private var compact = false
+    @AppStorage("svw.passatkey.autoSign") private var autoSign = false
+    @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
+    @State private var showSign = false
     @State private var sign: SignStatus?
     @State private var signNote: String?
 
@@ -78,9 +81,7 @@ struct RootView: View {
             }
             Spacer()
             Button {
-                if let url = URL(string: "https://mweb.mos.csvw.com/mos-mweb/app-misc/#/taskCenter?source=sign") {
-                    UIApplication.shared.open(url)
-                }
+                showSign = true
             } label: {
                 Text("去签到").font(.caption.weight(.semibold))
             }
@@ -105,6 +106,15 @@ struct RootView: View {
         .onAppear {
             locator.requestPermission()
             loadSign()
+            if autoSign, lastSignDay != Self.todayKey {
+                showSign = true
+            }
+        }
+        .sheet(isPresented: $showSign) {
+            SignWebSheet(onNote: { signNote = $0 }, onSigned: {
+                lastSignDay = Self.todayKey
+                loadSign()
+            })
         }
         .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
         .sheet(isPresented: $showLogin) {
@@ -114,6 +124,13 @@ struct RootView: View {
                 loadSign()
             }
         }
+    }
+
+    static var todayKey: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
     }
 
     /// 签到状态走 mos 自己的接口，令牌是登录时存下来的，两小时有效。
