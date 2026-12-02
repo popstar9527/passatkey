@@ -8,6 +8,8 @@ struct SettingsView: View {
     @State private var draft = EndpointConfig()
     @State private var cred = NokeyCredential()
     @State private var copied: String?
+    @AppStorage("svw.passatkey.orbitModel") private var useOrbitModel = false
+    @AppStorage("svw.passatkey.orbitStage") private var orbitStage = ""
     private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
     private var knownCount: Int { cred.commands.filter { !$0.value.isEmpty }.count }
@@ -15,6 +17,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
+                Section(header: Text("3D 车模"),
+                        footer: Text(orbitStage.isEmpty ? "默认用的是保守的那套网格。打开下面的开关，切到第三方那台带关节的整车模型：四门、引擎盖、尾门都能各自转动。" : "上次车模构建停在：\(orbitStage)")) {
+                    Toggle(isOn: $useOrbitModel) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("高精度带关节车模")
+                            Text("37 万面、24 张贴图。切到车辆页后重建视图生效。")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+
                 Section(header: Text("钥匙服务器"),
                         footer: Text("平时不用管这里：首页用手机号登录后，signKey、令牌、车号会自动写进来。只有凭据过期又暂时不想重登，才需要手动改。")) {
                     HStack {

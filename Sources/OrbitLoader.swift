@@ -60,8 +60,16 @@ enum OrbitLoader {
 
     private static var cached: Asset?
 
+    /// 把构建进度写进 UserDefaults。真机上要是崩了，下次启动读这个 key
+    /// 就知道停在哪一步，不用连电脑取崩溃日志。
+    private static func mark(_ stage: String) {
+        UserDefaults.standard.set(stage, forKey: "svw.passatkey.orbitStage")
+        UserDefaults.standard.synchronize()
+    }
+
     static func load() -> Asset? {
         if let cached { return cached }
+        mark("读文件")
         guard let jsonURL = Bundle.main.url(forResource: "PassatB8Orbit", withExtension: "json",
                                             subdirectory: "OrbitAssets"),
               let binURL = Bundle.main.url(forResource: "PassatB8Orbit", withExtension: "bin",
@@ -71,6 +79,7 @@ enum OrbitLoader {
               let file = try? JSONDecoder().decode(JsonFile.self, from: jsonData) else {
             return nil
         }
+        mark("解析完成")
 
         var textureCache: [String: UIImage] = [:]
         func texture(_ name: String?) -> UIImage? {
@@ -128,6 +137,7 @@ enum OrbitLoader {
             if m.clearcoat { mat.clearCoat.contents = 1.0 }
             materials.append(mat)
         }
+        mark("材质完成")
 
         var nodes: [SCNNode] = file.nodes.map { spec in
             let node = SCNNode()
@@ -163,6 +173,7 @@ enum OrbitLoader {
                 nodes[i].addChildNode(child)
             }
         }
+        mark("网格完成")
 
         let root = SCNNode()
         for (i, spec) in file.nodes.enumerated() {
@@ -180,6 +191,7 @@ enum OrbitLoader {
         let paint = materials.filter { $0.name?.lowercased().contains("carpaint") ?? false }
         let asset = Asset(root: root, joints: joints, size: size, paint: paint)
         cached = asset
+        mark("完成")
         return asset
     }
 }

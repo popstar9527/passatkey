@@ -299,7 +299,10 @@ final class CarSceneController {
     // MARK: 真车网格
 
     private func buildBuiltin() {
-        if let orbit = OrbitLoader.load() {
+        // 带关节的那台第三方模型默认关闭：它体量大、构建链路最多，
+        // 万一在真机上撑不住，关掉就能回到已验证的网格。
+        if UserDefaults.standard.bool(forKey: "svw.passatkey.orbitModel"),
+           let orbit = OrbitLoader.load() {
             buildOrbit(orbit)
             return
         }
@@ -367,10 +370,17 @@ final class CarSceneController {
 
     /// 带关节的第三方车模：节点层级原样保留，四门 / 引擎盖 / 尾门各绕自己的铰链转
     private func buildOrbit(_ asset: OrbitLoader.Asset) {
+        // 节点树必须克隆：同一个节点不能同时挂在两个场景里，
+        // SwiftUI 重建视图时会再调用一次，直接挂缓存的原树会被 SceneKit 判为非法父子关系。
+        let tree = asset.root.clone()
         let holder = SCNNode()
-        holder.addChildNode(asset.root)
+        holder.addChildNode(tree)
         holder.position = SCNVector3(0, 0.012, 0)
         carRoot.addChildNode(holder)
+
+        func joint(_ name: String) -> SCNNode? {
+            tree.childNode(withName: "joint_" + name, recursively: true)
+        }
 
         let map: [(DoorSlot, String, Float)] = [
             (.frontLeft, "frontLeft", -1.05),
@@ -379,16 +389,16 @@ final class CarSceneController {
             (.rearRight, "rearRight", 1.05)
         ]
         for (slot, name, angle) in map {
-            if let joint = asset.joints[name] {
-                doorPivots[slot] = joint
+            if let node = joint(name) {
+                doorPivots[slot] = node
                 doorAngles[slot] = angle
             }
         }
-        if let gate = asset.joints["tailgate"] {
+        if let gate = joint("tailgate") {
             trunkPivot = gate
             trunkAngle = 1.15
         }
-        hoodPivot = asset.joints["hood"]
+        hoodPivot = joint("hood")
 
         // 车漆：这台模型的 carpaint 材质是单独一层，换漆时只动它
         paintMats.append(contentsOf: asset.paint)
