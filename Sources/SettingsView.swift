@@ -23,6 +23,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
+                Section(header: Text("数字钥匙"),
+                        footer: Text("车上的数字钥匙走蓝牙，账号里「银基数字钥匙」这项服务已经是开通状态。这里先把 BLE 部分接上：扫到车、把服务与特征列出来、把通知数据按 hex 记下来，拿到真实结构之后再补认证与开锁。")) {
+                    NavigationLink(destination: BleKeyView()) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("蓝牙钥匙")
+                            Text("扫描附近设备、列出服务与特征")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+
                 Section(header: Text("后台"),
                         footer: Text("何时唤醒由 iOS 按你的使用习惯决定，不保证准点。后台只做两件事：核对一次车况、当天还没签就补一次签到。凭据失效后后台就停手，等你在前台重新登录。")) {
                     Toggle(isOn: $bgRefresh) {

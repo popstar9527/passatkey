@@ -39,6 +39,10 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>连接车上的蓝牙数字钥匙，用于靠近解锁和无网络时控车</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>连接车上的蓝牙数字钥匙</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用于计算车辆离你多远，只在本机计算，不会上传位置数据</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
