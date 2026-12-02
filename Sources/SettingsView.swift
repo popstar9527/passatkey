@@ -32,7 +32,7 @@ struct SettingsView: View {
                     Toggle(isOn: $autoSign) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("每日自动签到")
-                            Text("开 App 时自动进签到页并点签到")
+                            Text("当天第一次打开时自动领 V 豆")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }

@@ -20,7 +20,7 @@ struct RootView: View {
     @AppStorage("svw.passatkey.compact") private var compact = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = false
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
-    @State private var showSign = false
+    @State private var signing = false
     @State private var sign: SignStatus?
     @State private var signNote: String?
 
@@ -81,12 +81,14 @@ struct RootView: View {
             }
             Spacer()
             Button {
-                showSign = true
+                doSign()
             } label: {
-                Text("去签到").font(.caption.weight(.semibold))
+                Text(signing ? "签到中…" : (sign?.signed == true ? "已签到" : "今日签到"))
+                    .font(.caption.weight(.semibold))
             }
             .buttonStyle(.borderedProminent)
             .tint(.orange)
+            .disabled(signing || sign?.signed == true || !nokey.credential.isReady)
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
@@ -107,14 +109,8 @@ struct RootView: View {
             locator.requestPermission()
             loadSign()
             if autoSign, lastSignDay != Self.todayKey {
-                showSign = true
+                doSign()
             }
-        }
-        .sheet(isPresented: $showSign) {
-            SignWebSheet(onNote: { signNote = $0 }, onSigned: {
-                lastSignDay = Self.todayKey
-                loadSign()
-            })
         }
         .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
         .sheet(isPresented: $showLogin) {
@@ -131,6 +127,39 @@ struct RootView: View {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: Date())
+    }
+
+    /// 原生签到：换 userToken 后直接 POST 官方签到接口，不碰网页。
+    private func doSign() {
+        let token = nokey.credential.mosAccessToken
+        let uid = nokey.credential.mosUserId
+        guard !token.isEmpty, !uid.isEmpty else {
+            signNote = "先登录一次，令牌过期也要重登"
+            return
+        }
+        guard !signing else { return }
+        signing = true
+        signNote = "正在签到…"
+        Task {
+            do {
+                let ok = try await MosClient.shared.submitSign(token: token, userId: uid)
+                await MainActor.run {
+                    signing = false
+                    if ok {
+                        lastSignDay = Self.todayKey
+                        signNote = "今日签到完成"
+                        loadSign()
+                    } else {
+                        signNote = "服务端没确认这次签到，刷新看状态"
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    signing = false
+                    signNote = error.localizedDescription
+                }
+            }
+        }
     }
 
     /// 签到状态走 mos 自己的接口，令牌是登录时存下来的，两小时有效。
@@ -180,9 +209,30 @@ struct RootView: View {
 
     private var topBar: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(vehicleTitle).font(.headline)
-                Text(vehicleSubtitle).font(.caption).foregroundColor(.secondary)
+            Menu {
+                let cars = nokey.credential.vehicles ?? []
+                if cars.isEmpty {
+                    Button("还没读到车辆列表") { loadSign() }
+                } else {
+                    ForEach(cars) { car in
+                        Button(car.name + (car.sn == nokey.credential.sn ? " ✓" : "")) {
+                            NokeyClient.shared.select(car, store: nokey)
+                            refreshState()
+                        }
+                    }
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(vehicleTitle).font(.headline)
+                        if (nokey.credential.vehicles?.count ?? 0) > 1 {
+                            Image(systemName: "chevron.down")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Text(vehicleSubtitle).font(.caption).foregroundColor(.secondary)
+                }
             }
             Spacer()
             HStack(spacing: 5) {

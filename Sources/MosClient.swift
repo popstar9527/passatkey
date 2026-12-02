@@ -159,6 +159,36 @@ final class MosClient {
         return SignStatus(days: (d["signCount"] as? NSNumber)?.intValue ?? 0, signed: raw == 1)
     }
 
+    /// 执行签到。先换 userToken（getSxToken），再 POST mweb 的 sign/info，
+    /// 带 X-COP-accessToken —— 带这个令牌的请求直接过业务层，不会落到 WAF 的 JS 挑战页。
+    func submitSign(token: String, userId: String) async throws -> Bool {
+        guard let idp = Self.jwtField(token, key: "ssoid"), !idp.isEmpty else {
+            throw MosError.transport("令牌里没有身份标识，重新登录一次")
+        }
+        let sx = try await request(
+            "https://api.mos.csvw.com/mos/operation/home/api/v2/users/\(userId)/getSxToken?userId=\(userId)",
+            method: "GET", headers: headers(token: token), body: nil, contentType: nil)
+        guard let sxData = sx["data"] as? [String: Any],
+              let userToken = sxData["userToken"] as? String, !userToken.isEmpty else {
+            throw MosError.api(sx["code"] as? String ?? "?",
+                               sx["description"] as? String ?? "拿不到签到令牌")
+        }
+
+        var h = headers(token: token)
+        h["Accept-Language"] = "zh_CN"
+        h["X-Brand"] = "VW"
+        h["X-COP-accessToken"] = userToken
+        h["TraceId"] = UUID().uuidString + "_" + userId + "_" + Self.did + "_" + (h["Timestamp"] ?? "")
+        let body: [String: Any] = ["brand": "vw", "idpId": idp, "userId": userId]
+        guard let data = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys]) else {
+            throw MosError.transport("签到参数拼不出来")
+        }
+        let obj = try await request("https://mweb.mos.csvw.com/mos/operation/home/api/v3/user/sign/info",
+                                    method: "POST", headers: h, body: data,
+                                    contentType: "application/json; charset=utf-8")
+        return (obj["code"] as? String) == "000000"
+    }
+
     // MARK: - 3. 银基临时凭证
 
     func credential(session: MosSession) async throws -> String {

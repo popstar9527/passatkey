@@ -25,6 +25,10 @@ struct NokeyCredential: Codable, Equatable {
     var appVersion: String = "5.2.2"
     var sdkVersion: String = "4.14.2"
     var osVersion: String = "27.2"
+    /// 这个账号名下的全部车（可选，旧数据没有这段照样能解出来）
+    var vehicles: [VehicleSummary]?
+    /// 服务端返回的指令能力原文，用来补全 commandValue
+    var commandLimitsRaw: String?
 
     /// 动作 → commandValue。服务端只认 commandValue，commandName 只是标签。
     /// 已实测：unlock = AQEB（01 01 01）、lock = AQEA（01 01 00）。
@@ -43,13 +47,15 @@ struct NokeyCredential: Codable, Equatable {
 }
 
 /// 登录后拿到的一台车
-struct VehicleSummary: Identifiable, Equatable {
+struct VehicleSummary: Identifiable, Equatable, Codable {
     var id: String { sn }
     let sn: String
     let vin: String
     let name: String
     let modelName: String
     let isOwner: Bool
+
+    enum CodingKeys: String, CodingKey { case sn, vin, name, modelName, isOwner }
 }
 
 final class NokeyStore: ObservableObject {
@@ -186,6 +192,79 @@ final class NokeyClient {
                           data: dict)
     }
 
+    /// 拉服务端的指令能力表：能拿到就把 commandValue 全部补进 commands，拿不到就把原文留着。
+    func commandLimits(_ cred: NokeyCredential) async -> (raw: String, commands: [String: String])? {
+        let paths = ["/vehicle/a/v1/getCommandLimits", "/key/a/v1/getCommandLimits",
+                     "/vehicle/a/v1/getCommandLimit"]
+        for path in paths {
+            guard let reply = try? await send(cred, path: path, body: ["sn": cred.sn]) else { continue }
+            if reply.ok {
+                let codes = Self.parseCommandValues(reply.data?["__array"] ?? reply.data ?? [:])
+                if !codes.isEmpty { return (reply.raw, codes) }
+                return (reply.raw, [:])
+            }
+            if reply.code == 0 { return (reply.raw, [:]) }
+        }
+        return nil
+    }
+
+    /// 在返回结构里找 commandName / commandValue 成对的条目，映射成我们的动作名。
+    static func parseCommandValues(_ any: Any) -> [String: String] {
+        var out: [String: String] = [:]
+        func walk(_ value: Any) {
+            if let dict = value as? [String: Any] {
+                var name: String?
+                var code: String?
+                for (k, v) in dict {
+                    let key = k.lowercased()
+                    if key.hasSuffix("commandvalue") || key == "cmdvalue" || key == "code" {
+                        if let s = v as? String, !s.isEmpty { code = s }
+                    }
+                    if key.hasSuffix("commandname") || key.hasSuffix("commandalias")
+                        || key == "alias" || key == "action" {
+                        if let s = v as? String, !s.isEmpty { name = s }
+                    }
+                }
+                if let n = name, let c = code {
+                    let action = normalize(n)
+                    if !action.isEmpty { out[action] = c }
+                }
+                for v in dict.values { walk(v) }
+            } else if let arr = value as? [Any] {
+                for v in arr { walk(v) }
+            }
+        }
+        walk(any)
+        return out
+    }
+
+    /// 服务端的别名五花八门（remote_engine / ac_quick_cool_hot / trunk_open…），统一压成我们的动作名。
+    static func normalize(_ raw: String) -> String {
+        let s = raw.lowercased().replacingOccurrences(of: "_", with: "")
+            .replacingOccurrences(of: "-", with: "").replacingOccurrences(of: " ", with: "")
+        let table: [String: String] = [
+            "unlock": "unlock", "unlockdoor": "unlock", "doorunlock": "unlock", "unlockvehicle": "unlock",
+            "lock": "lock", "lockdoor": "lock", "doorlock": "lock", "lockvehicle": "lock",
+            "flash": "flash", "flashlight": "flash", "lightflash": "flash", "honkflash": "flash",
+            "find": "find", "findcar": "find", "carfind": "find", "horn": "find", "findvehicle": "find",
+            "windowopen": "windowOpen", "openwindow": "windowOpen", "windowsopen": "windowOpen",
+            "openwindows": "windowOpen", "window": "windowOpen",
+            "windowclose": "windowClose", "closewindow": "windowClose", "windowsclose": "windowClose",
+            "closewindows": "windowClose",
+            "trunkopen": "trunkOpen", "opentrunk": "trunkOpen", "tailgateopen": "trunkOpen",
+            "trunk": "trunkOpen",
+            "trunkclose": "trunkClose", "closetrunk": "trunkClose", "tailgateclose": "trunkClose",
+            "airconditioning": "climateOn", "aircondition": "climateOn", "airconditioner": "climateOn",
+            "climateon": "climateOn", "acopen": "climateOn", "ac": "climateOn",
+            "acquickcoolhot": "climateOn", "quickclimate": "climateOn", "climate": "climateOn",
+            "climateoff": "climateOff", "acoff": "climateOff", "airconditionoff": "climateOff",
+            "remoteengine": "engineOn", "engineon": "engineOn", "engine": "engineOn",
+            "engineoff": "engineOff", "remoteengineoff": "engineOff",
+            "status": "status", "vehiclestatus": "status",
+        ]
+        return table[s] ?? ""
+    }
+
     func remoteCmd(_ cred: NokeyCredential, action: CarAction) async throws -> NokeyReply {
         let value = cred.commands[action.rawValue] ?? ""
         guard !value.isEmpty else {
@@ -240,11 +319,29 @@ final class NokeyClient {
         }
 
         let cars = try await vehicles(fresh)
-        if let first = cars.first {
+        fresh.vehicles = cars
+        if let kept = cars.first(where: { $0.sn == fresh.sn }) {
+            fresh.vehicleName = kept.name
+            fresh.vehicleModelName = kept.modelName
+        } else if let first = cars.first {
             fresh.sn = first.sn
             fresh.vehicleName = first.name
             fresh.vehicleModelName = first.modelName
         }
+        // 顺手拉一次指令能力表，能解析出 commandValue 就把整套命令补齐
+        if let limits = await commandLimits(fresh) {
+            fresh.commandLimitsRaw = limits.raw
+            for (k, v) in limits.commands { fresh.commands[k] = v }
+        }
         return (fresh, cars)
+    }
+
+    /// 换车：只改 sn 和展示名，凭据与账号相关，不用重登。
+    func select(_ car: VehicleSummary, store: NokeyStore) {
+        var c = store.credential
+        c.sn = car.sn
+        c.vehicleName = car.name
+        c.vehicleModelName = car.modelName
+        store.credential = c
     }
 }
