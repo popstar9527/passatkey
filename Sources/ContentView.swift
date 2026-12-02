@@ -681,5 +681,5 @@ struct RootView: View {
 struct MapPin: Identifiable {
     let id = UUID()
     let coordinate: CLLocationCoordinate2D
-    let tint: Color
+    let tint: UIColor
 }

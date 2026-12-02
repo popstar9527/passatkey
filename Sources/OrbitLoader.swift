@@ -197,7 +197,7 @@ enum OrbitLoader {
         mark("网格完成 \(built)")
 
         let nodeSpecs = file.nodes.map {
-            NodeSpec(name: $0.name, t: $0.t, r: $0.r, s: $0.s, childs: $0.children, mesh: $0.mesh)
+            OrbitAsset.NodeSpec(name: $0.name, t: $0.t, r: $0.r, s: $0.s, childs: $0.children, mesh: $0.mesh)
         }
 
         let box = file.bbox
