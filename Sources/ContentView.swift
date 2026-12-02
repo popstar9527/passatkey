@@ -13,6 +13,8 @@ struct RootView: View {
     @State private var busy: CarAction?
     @State private var online: Int?
     @State private var lastTalk: Date?
+    @State private var showLogin = false
+    @State private var vehicles: [VehicleSummary] = []
 
     private var rangeText: String {
         guard let km = status.rangeKm else { return "—" }
@@ -71,6 +73,12 @@ struct RootView: View {
             }
             .navigationTitle("帕萨特车控")
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if !nokey.credential.isReady {
+                        Button("登录") { showLogin = true }
+                            .font(.headline)
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape.fill")
@@ -79,6 +87,12 @@ struct RootView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView(store: store, nokey: nokey)
+            }
+            .sheet(isPresented: $showLogin) {
+                LoginView(nokey: nokey) { cred, cars in
+                    vehicles = cars
+                    refreshState()
+                }
             }
         }
         .navigationViewStyle(.stack)
@@ -230,29 +244,84 @@ struct RootView: View {
         }
     }
 
-    /// 直连鑰匙服务器的说明与开通状态。
+    /// 账号与车辆：登录后自动带出账号下的车，换车只重登一次。
     private var linkCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: nokey.credential.isReady ? "bolt.badge.checkmark.fill" : "bolt.slash.fill")
+                Image(systemName: nokey.credential.isReady
+                      ? "person.crop.circle.badge.checkmark"
+                      : "person.crop.circle.badge.exclamationmark")
                     .foregroundColor(nokey.credential.isReady ? .green : .orange)
-                Text("直连钥匙服务器").font(.subheadline).bold()
+                Text(nokey.credential.isReady ? "已登录上汽大众账号" : "还没登录")
+                    .font(.subheadline).bold()
                 Spacer()
+                Button(nokey.credential.isReady ? "换账号" : "去登录") { showLogin = true }
+                    .font(.caption)
                 Button("凭据") { showSettings = true }
                     .font(.caption)
             }
-            Text("按钮直接调用上汽大众的远程车控接口，签名在手机本地算，不再经过官方 App，也不用建快捷指令。")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            Text("车号 \(nokey.credential.sn)　指令 \(nokey.credential.commands.count)/\(CarAction.allCases.count) 条已配")
-                .font(.caption2)
-                .foregroundColor(.secondary)
-                .textSelection(.enabled)
+
+            if nokey.credential.isReady {
+                if !vehicles.isEmpty {
+                    Menu {
+                        ForEach(vehicles) { v in
+                            Button {
+                                select(v)
+                            } label: {
+                                Text("\(v.name)　\(v.modelName)")
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(currentVehicleText)
+                            Image(systemName: "chevron.down").font(.caption2)
+                        }
+                        .font(.footnote)
+                    }
+                } else {
+                    Text(currentVehicleText).font(.footnote)
+                }
+
+                Text("车号 \(nokey.credential.sn)　指令 \(nokey.credential.commands.count)/\(CarAction.allCases.count) 条已配")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .textSelection(.enabled)
+                if let expire = nokey.credential.expireDate {
+                    Text("凭据有效至 " + Self.dateText(expire))
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            } else {
+                Text("用手机号收短信验证码登录，登录后自动拿到车控凭据和账号下的车。以后换车不用改代码，重新登录一次就行。")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground))
         .cornerRadius(16)
+    }
+
+    private var currentVehicleText: String {
+        let name = nokey.credential.vehicleName.isEmpty ? "我的车" : nokey.credential.vehicleName
+        let model = nokey.credential.vehicleModelName
+        return model.isEmpty ? name : "\(name) · \(model)"
+    }
+
+    private static func dateText(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private func select(_ vehicle: VehicleSummary) {
+        var cred = nokey.credential
+        cred.sn = vehicle.sn
+        cred.vehicleName = vehicle.name
+        cred.vehicleModelName = vehicle.modelName
+        nokey.credential = cred
+        refreshState()
     }
 
     private var logView: some View {
@@ -309,6 +378,10 @@ struct RootView: View {
             return
         }
         guard busy == nil else { return }
+        if !cred.isReady {
+            push(ApiResult(title: action.title, status: 999, body: "还没登录，先在首页用手机号登录一次"))
+            return
+        }
         if (cred.commands[action.rawValue] ?? "").isEmpty {
             push(ApiResult(title: action.title,
                            status: 999,
@@ -346,6 +419,7 @@ struct RootView: View {
 
     private func refreshState() {
         guard busy == nil else { return }
+        guard nokey.credential.isReady, !nokey.credential.sn.isEmpty else { return }
         busy = .status
         let cred = nokey.credential
         Task {

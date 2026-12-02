@@ -16,7 +16,7 @@ struct SettingsView: View {
         NavigationView {
             Form {
                 Section(header: Text("钥匙服务器"),
-                        footer: Text("签名在本地用 HMAC-SHA256 算，密钥就是当年的 signKey。这一组凭据过期后会失效，届时重新导出一次官方 App 的备份、替换下面四个值即可。")) {
+                        footer: Text("平时不用管这里：首页用手机号登录后，signKey、令牌、车号会自动写进来。只有凭据过期又暂时不想重登，才需要手动改。")) {
                     HStack {
                         Text("车号").font(.caption).foregroundColor(.secondary)
                         TextField("sn", text: $cred.sn)
@@ -29,6 +29,24 @@ struct SettingsView: View {
                     labeledField("ticket", text: $cred.ticket)
                     labeledField("userId", text: $cred.userId)
                     labeledField("deviceId", text: $cred.deviceId)
+                    HStack {
+                        Text("车辆").font(.caption).foregroundColor(.secondary)
+                        Spacer()
+                        Text(cred.vehicleModelName.isEmpty ? (cred.vehicleName.isEmpty ? "未绑定" : cred.vehicleName)
+                             : "\(cred.vehicleName)　\(cred.vehicleModelName)")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    if let expire = cred.expireDate {
+                        HStack {
+                            Text("凭据到期").font(.caption).foregroundColor(.secondary)
+                            Spacer()
+                            Text(expire.formatted(date: .numeric, time: .shortened))
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
                     HStack {
                         Text("状态").font(.caption).foregroundColor(.secondary)
                         Spacer()

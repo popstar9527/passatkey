@@ -7,12 +7,21 @@ import CryptoKit
 struct NokeyCredential: Codable, Equatable {
     var baseURL: String = "https://appserver.nokeeu.com/api"
     var appId: String = "csvw6sebm21zkzx2"
-    var sn: String = "SV5A141JW5FA2D"
-    var signKey: String = "RK13VDP9NB5UxhNDo6GT4nzdKG5/LpBdKz5Najw98As="
-    var accessToken: String = "ecc185cc43554d1386e9f76daf578e1d"
-    var ticket: String = "adfa292902ca4d0ba9bc4906e51d2fd2"
-    var userId: String = "14e12a8b63fa452582bc1c7e73cfe9a5"
+    var sn: String = ""
+    var vehicleName: String = ""
+    var vehicleModelName: String = ""
+    var signKey: String = ""
+    var accessToken: String = ""
+    var ticket: String = ""
+    var userId: String = ""
     var deviceId: String = "217C827593D44F188ECE25766417E59B"
+    var refreshToken: String = ""
+    /// 令牌到期的绝对时间（毫秒）
+    var tokenExpireAt: Double = 0
+    /// mos 侧会话，用来换银基凭证
+    var mosAccessToken: String = ""
+    var mosUserId: String = ""
+    var mosRefreshToken: String = ""
     var appVersion: String = "5.2.2"
     var sdkVersion: String = "4.14.2"
     var osVersion: String = "27.2"
@@ -24,8 +33,23 @@ struct NokeyCredential: Codable, Equatable {
 
     var isReady: Bool {
         !baseURL.isEmpty && !appId.isEmpty && !signKey.isEmpty
-            && !accessToken.isEmpty && !ticket.isEmpty && !sn.isEmpty
+            && !accessToken.isEmpty && !ticket.isEmpty && !userId.isEmpty
     }
+
+    var expireDate: Date? {
+        guard tokenExpireAt > 0 else { return nil }
+        return Date(timeIntervalSince1970: tokenExpireAt / 1000)
+    }
+}
+
+/// 登录后拿到的一台车
+struct VehicleSummary: Identifiable, Equatable {
+    var id: String { sn }
+    let sn: String
+    let vin: String
+    let name: String
+    let modelName: String
+    let isOwner: Bool
 }
 
 final class NokeyStore: ObservableObject {
@@ -33,7 +57,7 @@ final class NokeyStore: ObservableObject {
         didSet { save() }
     }
 
-    private let storageKey = "svw.passatkey.nokey.v1"
+    private let storageKey = "svw.passatkey.nokey.v2"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: storageKey),
@@ -55,6 +79,10 @@ struct NokeyReply {
     let message: String
     let raw: String
     let data: [String: Any]?
+
+    var listData: [[String: Any]] {
+        data?["__array"] as? [[String: Any]] ?? []
+    }
 
     var ok: Bool { code == 0 }
 
@@ -148,10 +176,14 @@ final class NokeyClient {
               let code = object["code"] as? Int else {
             throw NokeyError.transport("无法解析返回：\(text.prefix(200))")
         }
+        var dict = object["data"] as? [String: Any]
+        if let array = object["data"] as? [[String: Any]] {
+            dict = ["__array": array]
+        }
         return NokeyReply(code: code,
                           message: object["message"] as? String ?? "",
                           raw: text,
-                          data: object["data"] as? [String: Any])
+                          data: dict)
     }
 
     func remoteCmd(_ cred: NokeyCredential, action: CarAction) async throws -> NokeyReply {
@@ -167,5 +199,52 @@ final class NokeyClient {
 
     func vehicleState(_ cred: NokeyCredential) async throws -> NokeyReply {
         try await send(cred, path: "/vehicle/a/v2/getVehicleState", body: ["sn": cred.sn])
+    }
+
+    /// 列当前账号名下的车（这个接口不需要 sn，用来做登录后的默认选车）
+    func vehicles(_ cred: NokeyCredential) async throws -> [VehicleSummary] {
+        let reply = try await send(cred, path: "/vehicle/a/v7/list", body: [:])
+        guard reply.ok else { throw NokeyError.server(reply.code, reply.message) }
+        let list = reply.listData
+        return list.compactMap { item in
+            guard let sn = item["sn"] as? String, !sn.isEmpty else { return nil }
+            return VehicleSummary(sn: sn,
+                                  vin: item["vin"] as? String ?? "",
+                                  name: item["vehicleName"] as? String ?? "我的车",
+                                  modelName: item["vehicleModelName"] as? String ?? "",
+                                  isOwner: (item["isOwner"] as? NSNumber)?.intValue == 1)
+        }
+    }
+
+    /// 一条链路走完：短信登录 → 银基凭证 → nokey 凭据 → 车辆列表
+    func signIn(mobile: String, smsCode: String) async throws -> (NokeyCredential, [VehicleSummary]) {
+        let session = try await MosClient.shared.login(mobile: mobile, smsCode: smsCode)
+        let credential = try await MosClient.shared.credential(session: session)
+        let payload = try await MosClient.shared.nokeyLogin(credential: credential)
+
+        var fresh = NokeyCredential()
+        fresh.signKey = payload["signKey"] as? String ?? ""
+        fresh.accessToken = payload["accessToken"] as? String ?? ""
+        fresh.ticket = payload["userTicket"] as? String ?? ""
+        fresh.userId = payload["userId"] as? String ?? ""
+        fresh.refreshToken = payload["refreshToken"] as? String ?? ""
+        fresh.tokenExpireAt = (payload["tokenTimeOutTime"] as? NSNumber)?.doubleValue ?? 0
+        fresh.mosAccessToken = session.accessToken
+        fresh.mosUserId = session.userId
+        fresh.mosRefreshToken = session.refreshToken
+        // 保留用户已经填过的指令编码
+        if let existing = UserDefaults.standard.data(forKey: "svw.passatkey.nokey.v2"),
+           let old = try? JSONDecoder().decode(NokeyCredential.self, from: existing),
+           !old.commands.isEmpty {
+            fresh.commands = old.commands
+        }
+
+        let cars = try await vehicles(fresh)
+        if let first = cars.first {
+            fresh.sn = first.sn
+            fresh.vehicleName = first.name
+            fresh.vehicleModelName = first.modelName
+        }
+        return (fresh, cars)
     }
 }

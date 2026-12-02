@@ -1,0 +1,175 @@
+import Foundation
+
+/// mos 账号体系（手机号 + 短信验证码）→ 银基 credential → nokey 车控凭据。
+/// 整条链路实测可用：登录后能拿到 signKey、userTicket、accessToken，
+/// 换车只要重新登录一次，不用改代码。
+enum MosError: LocalizedError {
+    case api(String, String)
+    case transport(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .api(let code, let message): return "\(message)（\(code)）"
+        case .transport(let m): return "网络错误：\(m)"
+        }
+    }
+}
+
+struct MosSession {
+    var accessToken: String
+    var refreshToken: String
+    var userId: String
+    var expireIn: Double
+}
+
+final class MosClient {
+    static let shared = MosClient()
+
+    /// 官方 App 的 Did 结构：VW_APP_平台_设备标识_系统版本_App版本
+    static let did = "VW_APP_iPhone_c797d1958642499cb904d87d6581736d_27.2_5.2.2"
+    static let deviceId = "20B6895DAA44463B9800D824146B2C7E"
+    static let userAgent = "MosProject_Live/5.2.2 (com.svw.sc.mos; build:3; iOS 27.2.0) Alamofire/4.2.2"
+    static let mosBase = "https://api.mos.csvw.com/mos/security/api"
+    static let nokeyBase = "https://appserver.nokeeu.com/api"
+    static let nokeyAppId = "csvw6sebm21zkzx2"
+    static let nokeyDeviceId = "217C827593D44F188ECE25766417E59B"
+
+    private func headers(token: String? = nil) -> [String: String] {
+        var h: [String: String] = [
+            "Did": Self.did,
+            "deviceId": Self.deviceId,
+            "Nonce": UUID().uuidString.replacingOccurrences(of: "-", with: "").uppercased(),
+            "Timestamp": String(Int(Date().timeIntervalSince1970 * 1000)),
+            "OS": "iOS",
+            "Accept-Language": "zh",
+            "Accept": "application/json",
+            "Connection": "keep-alive",
+            "User-Agent": Self.userAgent,
+        ]
+        if let token { h["Authorization"] = "Bearer " + token } else { h["Authorization"] = "" }
+        return h
+    }
+
+    private func request(_ url: String, method: String, headers: [String: String],
+                         body: Data?, contentType: String?) async throws -> [String: Any] {
+        guard let u = URL(string: url) else { throw MosError.transport("地址无效") }
+        var req = URLRequest(url: u)
+        req.httpMethod = method
+        req.timeoutInterval = 25
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        if let contentType { req.setValue(contentType, forHTTPHeaderField: "Content-Type") }
+        req.httpBody = body
+
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let text = String(data: data, encoding: .utf8) ?? ""
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw MosError.transport("HTTP \(http.statusCode)")
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw MosError.transport("无法解析返回：\(text.prefix(120))")
+        }
+        return obj
+    }
+
+    // MARK: - 1. 发短信
+
+    func sendSms(mobile: String) async throws -> Bool {
+        let body = "brand=vw&mobile=\(mobile)".data(using: .utf8)
+        let obj = try await request(Self.mosBase + "/v1/smsCode/getSmsCode/loginAndRegister",
+                                    method: "POST", headers: headers(), body: body,
+                                    contentType: "application/x-www-form-urlencoded; charset=utf-8")
+        let code = obj["code"] as? String ?? ""
+        if code == "000000" {
+            // graphicsValidationFlag 为 true 时才需要图形验证码，平时是 false
+            return true
+        }
+        throw MosError.api(code, obj["description"] as? String ?? "发送失败")
+    }
+
+    // MARK: - 2. 登录
+
+    func login(mobile: String, smsCode: String) async throws -> MosSession {
+        let payload: [String: Any] = [
+            "mobile": mobile,
+            "deviceId": Self.did,
+            "isNeedSign": false,
+            "deviceType": "ios",
+            "consentTypeList": "app_privacy,app_agreement",
+            "smsCode": smsCode,
+            "picTicket": "",
+            "brand": "vw",
+            "scope": "openid",
+            "picContent": "",
+        ]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        let obj = try await request(Self.mosBase + "/v2/app/actions/loginAndRegister",
+                                    method: "POST", headers: headers(), body: data,
+                                    contentType: "application/json; charset=utf-8")
+        guard (obj["code"] as? String) == "000000",
+              let d = obj["data"] as? [String: Any],
+              let token = d["accessToken"] as? String else {
+            throw MosError.api(obj["code"] as? String ?? "?", obj["description"] as? String ?? "登录失败")
+        }
+        guard let sub = Self.jwtSubject(token) else {
+            throw MosError.transport("登录令牌里没有用户 ID")
+        }
+        return MosSession(accessToken: token,
+                          refreshToken: d["refreshToken"] as? String ?? "",
+                          userId: sub,
+                          expireIn: (d["expireIn"] as? NSNumber)?.doubleValue ?? 7200)
+    }
+
+    /// JWT 中间段的 sub 就是 mos 的用户 ID，银基凭证接口要拿它拼路径。
+    static func jwtSubject(_ jwt: String) -> String? {
+        let parts = jwt.split(separator: ".")
+        guard parts.count >= 2 else { return nil }
+        var s = String(parts[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while s.count % 4 != 0 { s += "=" }
+        guard let d = Data(base64Encoded: s),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return o["sub"] as? String
+    }
+
+    // MARK: - 3. 银基临时凭证
+
+    func credential(session: MosSession) async throws -> String {
+        let obj = try await request(Self.mosBase + "/v1/yinji/credential/\(session.userId)",
+                                    method: "GET", headers: headers(token: session.accessToken),
+                                    body: nil, contentType: nil)
+        guard (obj["code"] as? String) == "000000",
+              let d = obj["data"] as? [String: Any],
+              let inner = d["data"] as? [String: Any],
+              let cred = inner["credential"] as? String else {
+            throw MosError.api(obj["code"] as? String ?? "?", obj["description"] as? String ?? "没拿到凭证")
+        }
+        return cred
+    }
+
+    // MARK: - 4. 换 nokey 凭据
+
+    func nokeyLogin(credential: String) async throws -> [String: Any] {
+        let payload: [String: Any] = [
+            "credential": credential, "brand": "vw",
+            "model": "iPhone", "system": "iOS 27.2",
+        ]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        var h = headers()
+        h["x-nokey-appid"] = Self.nokeyAppId
+        h["x-nokey-deviceid"] = Self.nokeyDeviceId
+        h["x-nokey-appversion"] = "5.2.2"
+        h["x-nokey-sdkversion"] = "4.14.2"
+        h["x-nokey-osversion"] = "27.2"
+        h["x-nokey-platform"] = "ios"
+        h["x-nokey-brand"] = "vw"
+        h["Accept-Encoding"] = "identity"
+        let obj = try await request(Self.nokeyBase + "/authorize/openApi/auth/credential/login",
+                                    method: "POST", headers: h, body: data,
+                                    contentType: "application/json; charset=utf-8")
+        guard (obj["code"] as? Int) == 0, let d = obj["data"] as? [String: Any] else {
+            throw MosError.api(String(obj["code"] as? Int ?? -1), obj["message"] as? String ?? "换凭据失败")
+        }
+        return d
+    }
+}
