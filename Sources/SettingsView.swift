@@ -10,9 +10,12 @@ struct SettingsView: View {
     @State private var copied: String?
     @AppStorage("svw.passatkey.orbitModel") private var useOrbitModel = false
     @AppStorage("svw.passatkey.compact") private var compactMode = false
-    @AppStorage("svw.passatkey.autoSign") private var autoSign = false
+    @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.orbitStage") private var orbitStage = ""
-    @AppStorage("svw.passatkey.shell") private var useShell = true
+    @AppStorage("svw.passatkey.bgRefresh") private var bgRefresh = true
+    @AppStorage("svw.passatkey.bgLast") private var bgLast = 0.0
+    @State private var pulling = false
+    @State private var pullNote: String?
     private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
     private var knownCount: Int { cred.commands.filter { !$0.value.isEmpty }.count }
@@ -20,15 +23,32 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("界面"),
-                        footer: Text("「帕萨特随行」是第三方那套前端跑在 WKWebView 里，登录、车况、上锁解锁、签到都接到了本机；其余功能只在界面上，点了会提示还没接。")) {
-                    Toggle(isOn: $useShell) {
+                Section(header: Text("后台"),
+                        footer: Text("何时唤醒由 iOS 按你的使用习惯决定，不保证准点。后台只做两件事：核对一次车况、当天还没签就补一次签到。凭据失效后后台就停手，等你在前台重新登录。")) {
+                    Toggle(isOn: $bgRefresh) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("第三方界面")
-                            Text("切回就是这套原生界面，凭据是同一份")
+                            Text("后台自动刷新")
+                            Text("退到后台后预约一次唤醒")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
+                    }
+                    Toggle(isOn: $autoSign) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("每日自动签到")
+                            Text("前台打开、后台唤醒都会补一次，当天只领一次")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    HStack {
+                        Text("上次后台运行").font(.caption).foregroundColor(.secondary)
+                        Spacer()
+                        Text(bgLast > 0
+                             ? Date(timeIntervalSince1970: bgLast).formatted(date: .numeric, time: .shortened)
+                             : "还没跑过")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
                     }
                 }
 
@@ -38,14 +58,6 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("精简模式")
                             Text("只要车控和签到")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    Toggle(isOn: $autoSign) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("每日自动签到")
-                            Text("当天第一次打开时自动领 V 豆")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
@@ -124,7 +136,19 @@ struct SettingsView: View {
                 }
 
                 Section(header: Text("指令编码（\(knownCount)/\(CarAction.allCases.count) 条已填）"),
-                        footer: Text("服务端只认 commandValue，commandName 只是个标签。已实测：解锁 AQEB、上锁 AQEA。其余动作需要在官方 App 里点一次、抓一次请求，把抓到的 commandValue 填进来。")) {
+                        footer: Text(pullNote ?? "服务端只认 commandValue，commandName 只是个标签。登录后会自动向服务端要一次能力表，能给几条补几条；已实测解锁 AQEB、上锁 AQEA。剩下的也可以手动填。")) {
+                    Button {
+                        pullCommands()
+                    } label: {
+                        HStack {
+                            Text(pulling ? "正在拉…" : "从服务端重新拉一次")
+                                .font(.footnote.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "arrow.down.circle")
+                                .font(.footnote)
+                        }
+                    }
+                    .disabled(pulling || !nokey.credential.canControl)
                     ForEach(CarAction.allCases) { action in
                         HStack(spacing: 10) {
                             Image(systemName: action.symbol).font(.caption)
@@ -190,6 +214,35 @@ struct SettingsView: View {
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    /// 主动向服务端要一次控车能力表，能解析出 commandValue 就补进凭据。
+    private func pullCommands() {
+        guard !pulling else { return }
+        pulling = true
+        pullNote = "正在向服务端要能力表…"
+        let current = nokey.credential
+        Task {
+            let limits = await NokeyClient.shared.commandLimits(current)
+            await MainActor.run {
+                pulling = false
+                guard let limits else {
+                    pullNote = "这几个接口都没通，可能还是凭据的问题"
+                    return
+                }
+                var copy = nokey.credential
+                copy.commandLimitsRaw = limits.raw
+                for (k, v) in limits.commands { copy.commands[k] = v }
+                nokey.credential = copy
+                cred = copy
+                if limits.commands.isEmpty {
+                    pullNote = "接口通了，但返回里没有 commandValue，原文已存下来"
+                } else {
+                    let names = limits.commands.keys.sorted().joined(separator: "、")
+                    pullNote = "补进 \(limits.commands.count) 条：\(names)"
+                }
+            }
+        }
     }
 
     private func labeledField(_ title: String, text: Binding<String>) -> some View {

@@ -70,14 +70,17 @@ struct VehicleSummary: Identifiable, Equatable, Codable {
 }
 
 final class NokeyStore: ObservableObject {
+    /// 前端界面、后台任务共用这一份，避免各存各的凭据。
+    static let shared = NokeyStore()
+
     @Published var credential: NokeyCredential {
         didSet { save() }
     }
 
-    private let storageKey = "svw.passatkey.nokey.v2"
+    private static let storageKey = "svw.passatkey.nokey.v2"
 
     init() {
-        if let data = UserDefaults.standard.data(forKey: storageKey),
+        if let data = UserDefaults.standard.data(forKey: Self.storageKey),
            let decoded = try? JSONDecoder().decode(NokeyCredential.self, from: data) {
             credential = decoded
         } else {
@@ -85,9 +88,18 @@ final class NokeyStore: ObservableObject {
         }
     }
 
+    /// 后台线程直接读盘，不动 @Published 属性。
+    static func loadCredential() -> NokeyCredential {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(NokeyCredential.self, from: data) else {
+            return NokeyCredential()
+        }
+        return decoded
+    }
+
     private func save() {
         guard let data = try? JSONEncoder().encode(credential) else { return }
-        UserDefaults.standard.set(data, forKey: storageKey)
+        UserDefaults.standard.set(data, forKey: Self.storageKey)
     }
 }
 
@@ -204,18 +216,31 @@ final class NokeyClient {
     }
 
     /// 拉服务端的指令能力表：能拿到就把 commandValue 全部补进 commands，拿不到就把原文留着。
+    /// 这条链就是「自己拿控车权限」：登录取到凭据后按这几个接口问一次，服务端给什么就补什么，
+    /// 不需要人工去官方 App 抓包。
     func commandLimits(_ cred: NokeyCredential) async -> (raw: String, commands: [String: String])? {
-        let paths = ["/vehicle/a/v1/getCommandLimits", "/key/a/v1/getCommandLimits",
-                     "/vehicle/a/v1/getCommandLimit"]
+        let paths = ["/vehicle/a/v1/getCommandLimits",
+                     "/key/a/v1/getCommandLimits",
+                     "/vehicle/a/v1/getCommandLimit",
+                     "/key/a/v1/vehicle/cmdList",
+                     "/key/a/v1/key/download",
+                     "/vehicle/a/v5/detail"]
+        var merged: [String: String] = [:]
+        var anyRaw: String?
         for path in paths {
             guard let reply = try? await send(cred, path: path, body: ["sn": cred.sn]) else { continue }
-            if reply.ok {
-                let codes = Self.parseCommandValues(reply.data?["__array"] ?? reply.data ?? [:])
-                if !codes.isEmpty { return (reply.raw, codes) }
-                return (reply.raw, [:])
+            guard reply.ok else {
+                if NokeyClient.isAuthExpired(code: reply.code, message: reply.message) { break }
+                continue
             }
-            if reply.code == 0 { return (reply.raw, [:]) }
+            if anyRaw == nil { anyRaw = reply.raw }
+            let payload: Any = reply.data?["__array"] ?? reply.data ?? [:]
+            let codes = Self.parseCommandValues(payload)
+            for (k, v) in codes where merged[k] == nil { merged[k] = v }
+            // 一条就够用，别把六个接口都打一遍
+            if merged.count >= 2 { break }
         }
+        if let raw = anyRaw { return (raw, merged) }
         return nil
     }
 

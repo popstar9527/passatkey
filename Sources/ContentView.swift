@@ -9,7 +9,7 @@ struct RootView: View {
 
     /// 允许外部把同一个 NokeyStore 传进来，避免壳界面和原生界面各存一份凭据。
     init(nokey: NokeyStore? = nil) {
-        _nokey = StateObject(wrappedValue: nokey ?? NokeyStore())
+        _nokey = StateObject(wrappedValue: nokey ?? .shared)
     }
 
     @State private var showSettings = false
@@ -23,7 +23,7 @@ struct RootView: View {
     @State private var lastTalk: Date?
     @State private var vehicles: [VehicleSummary] = []
     @AppStorage("svw.passatkey.compact") private var compact = false
-    @AppStorage("svw.passatkey.autoSign") private var autoSign = false
+    @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
     @State private var sign: SignStatus?
@@ -123,6 +123,7 @@ struct RootView: View {
                 vehicles = cars
                 refreshState()
                 loadSign()
+                if autoSign, lastSignDay != Self.todayKey { doSign() }
             }
         }
     }
