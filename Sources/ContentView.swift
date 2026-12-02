@@ -17,6 +17,9 @@ struct RootView: View {
     @State private var online: Int?
     @State private var lastTalk: Date?
     @State private var vehicles: [VehicleSummary] = []
+    @AppStorage("svw.passatkey.compact") private var compact = false
+    @State private var sign: SignStatus?
+    @State private var signNote: String?
 
     private var rangeText: String {
         guard let km = status.rangeKm else { return "—" }
@@ -59,6 +62,35 @@ struct RootView: View {
 
     private var primaryActions: [CarAction] { [.unlock, .lock, .trunkOpen, .find] }
 
+    /// 签到卡片：天数从 mos 读，签到动作本身在官方页面完成
+    private var signCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "calendar.badge.checkmark")
+                .font(.title3)
+                .foregroundColor(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sign.map { "连续签到 \($0.days) 天" } ?? "V 豆签到")
+                    .font(.subheadline.weight(.semibold))
+                Text(signNote ?? "点开官方页面完成今日签到")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer()
+            Button {
+                if let url = URL(string: "https://mweb.mos.csvw.com/mos-mweb/app-misc/#/taskCenter?source=sign") {
+                    UIApplication.shared.open(url)
+                }
+            } label: {
+                Text("去签到").font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.orange)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
     private var secondaryActions: [CarAction] {
         [.windowOpen, .windowClose, .climateOn, .climateOff,
          .engineOn, .engineOff, .trunkClose, .flash, .status]
@@ -70,12 +102,34 @@ struct RootView: View {
             locationPage.tag(1)
             logPage.tag(2)
         }
-        .onAppear { locator.requestPermission() }
+        .onAppear {
+            locator.requestPermission()
+            loadSign()
+        }
         .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
         .sheet(isPresented: $showLogin) {
             LoginView(nokey: nokey) { _, cars in
                 vehicles = cars
                 refreshState()
+                loadSign()
+            }
+        }
+    }
+
+    /// 签到状态走 mos 自己的接口，令牌是登录时存下来的，两小时有效。
+    private func loadSign() {
+        let token = nokey.credential.mosAccessToken
+        let uid = nokey.credential.mosUserId
+        guard !token.isEmpty, !uid.isEmpty else {
+            signNote = "登录后这里显示连续签到天数"
+            return
+        }
+        Task {
+            do {
+                let s = try await MosClient.shared.signInfo(token: token, userId: uid)
+                await MainActor.run { sign = s; signNote = nil }
+            } catch {
+                await MainActor.run { signNote = error.localizedDescription }
             }
         }
     }
@@ -87,15 +141,18 @@ struct RootView: View {
             VStack(spacing: 14) {
                 header
 
-                hero
+                if !compact { hero }
 
                 if !nokey.credential.isReady {
                     loginBanner
                 }
 
                 quickRow
-                statusGrid
-                morePanel
+                signCard
+                if !compact {
+                    statusGrid
+                    morePanel
+                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 20)

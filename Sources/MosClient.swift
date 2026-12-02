@@ -22,6 +22,11 @@ struct MosSession {
     var expireIn: Double
 }
 
+struct SignStatus {
+    var days: Int
+    var signed: Bool
+}
+
 final class MosClient {
     static let shared = MosClient()
 
@@ -121,6 +126,11 @@ final class MosClient {
 
     /// JWT 中间段的 sub 就是 mos 的用户 ID，银基凭证接口要拿它拼路径。
     static func jwtSubject(_ jwt: String) -> String? {
+        jwtField(jwt, key: "sub")
+    }
+
+    /// 取 JWT 里的任意字段：sub 是用户 ID，ssoid 就是签到接口要的 idpId。
+    static func jwtField(_ jwt: String, key: String) -> String? {
         let parts = jwt.split(separator: ".")
         guard parts.count >= 2 else { return nil }
         var s = String(parts[1])
@@ -129,7 +139,24 @@ final class MosClient {
         while s.count % 4 != 0 { s += "=" }
         guard let d = Data(base64Encoded: s),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
-        return o["sub"] as? String
+        return o[key] as? String
+    }
+
+    /// 签到状态。官方 App 的签到页读的就是这个接口：连续天数、今日是否已签。
+    func signInfo(token: String, userId: String) async throws -> SignStatus {
+        guard let idp = Self.jwtField(token, key: "ssoid"), !idp.isEmpty else {
+            throw MosError.transport("令牌里没有身份标识，重新登录一次")
+        }
+        let url = "https://api.mos.csvw.com/mos/api/v1/user/sign/info"
+            + "?activityId=MOS_SX_Sign_1001&brand=vw&idpId=\(idp)&type=center&userId=\(userId)"
+        let obj = try await request(url, method: "GET", headers: headers(token: token),
+                                    body: nil, contentType: nil)
+        guard (obj["code"] as? String) == "000000",
+              let d = obj["data"] as? [String: Any] else {
+            throw MosError.api(obj["code"] as? String ?? "?", obj["description"] as? String ?? "拿不到签到信息")
+        }
+        let raw = (d["currentSignStatus"] as? NSNumber)?.intValue ?? 0
+        return SignStatus(days: (d["signCount"] as? NSNumber)?.intValue ?? 0, signed: raw == 1)
     }
 
     // MARK: - 3. 银基临时凭证

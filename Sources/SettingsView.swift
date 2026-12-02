@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var cred = NokeyCredential()
     @State private var copied: String?
     @AppStorage("svw.passatkey.orbitModel") private var useOrbitModel = false
+    @AppStorage("svw.passatkey.compact") private var compactMode = false
     @AppStorage("svw.passatkey.orbitStage") private var orbitStage = ""
     private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
@@ -17,6 +18,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
+                Section(header: Text("页面"),
+                        footer: Text("精简模式只留四颗常用按钮和签到卡，3D 车模、车况四宫格、更多功能都收起来。")) {
+                    Toggle(isOn: $compactMode) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("精简模式")
+                            Text("只要车控和签到")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+
                 Section(header: Text("3D 车模"),
                         footer: Text(orbitStage.isEmpty ? "默认用的是保守的那套网格。打开下面的开关，切到第三方那台带关节的整车模型：四门、引擎盖、尾门都能各自转动。" : "上次车模构建停在：\(orbitStage)")) {
                     Toggle(isOn: $useOrbitModel) {
