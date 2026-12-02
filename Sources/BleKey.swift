@@ -152,6 +152,11 @@ final class BleKey: NSObject, ObservableObject {
         data.map { String(format: "%02X", $0) }.joined(separator: " ")
     }
 
+    private func charKey(_ c: CBCharacteristic) -> String {
+        let svc = c.service.map { short($0.uuid) } ?? "?"
+        return "\(svc)/\(short(c.uuid))"
+    }
+
     private func short(_ uuid: CBUUID) -> String {
         let s = uuid.uuidString.uppercased()
         if s.count == 4 { return s }
@@ -276,7 +281,7 @@ extension BleKey: CBPeripheralDelegate {
                     didUpdateValueFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard let data = characteristic.value else { return }
-        let key = "\(short(characteristic.service.uuid))/\(short(characteristic.uuid))"
+        let key = charKey(characteristic)
         note("← \(key)  \(hexText(data))")
     }
 
@@ -293,7 +298,7 @@ extension BleKey: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral,
                     didUpdateNotificationStateFor characteristic: CBCharacteristic,
                     error: Error?) {
-        let key = "\(short(characteristic.service.uuid))/\(short(characteristic.uuid))"
+        let key = charKey(characteristic)
         note(error == nil ? "已订阅 \(key)" : "订阅 \(key) 失败：\(error!.localizedDescription)")
     }
 }
