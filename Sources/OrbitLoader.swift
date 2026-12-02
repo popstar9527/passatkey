@@ -75,7 +75,7 @@ enum OrbitLoader {
               let binURL = Bundle.main.url(forResource: "PassatB8Orbit", withExtension: "bin",
                                            subdirectory: "OrbitAssets"),
               let jsonData = try? Data(contentsOf: jsonURL),
-              let binData = try? Data(contentsOf: binURL, options: .mappedIfSafe),
+              let binData = try? Data(contentsOf: binURL),
               let file = try? JSONDecoder().decode(JsonFile.self, from: jsonData) else {
             return nil
         }
@@ -148,32 +148,41 @@ enum OrbitLoader {
             return node
         }
 
-        // 网格：每个 primitive 一个子节点，直接吃 bin 里的偏移，不再拷贝
+        // 网格：每个 primitive 一个子节点。每个属性都切成独立 Data，
+        // 不让 SceneKit 在整块缓冲区里按偏移取数，逐块计数写盘方便定位。
+        var built = 0
         for (i, spec) in file.nodes.enumerated() where spec.mesh >= 0 {
             guard let range = file.primOffsets[String(spec.mesh)], range.count == 2 else { continue }
             for p in file.prims[range[0]..<range[1]] {
-                let posSource = SCNGeometrySource(data: binData, semantic: .vertex,
-                                                  vectorCount: p.nv, usesFloatComponents: true,
-                                                  componentsPerVector: 3, bytesPerComponent: 4,
-                                                  dataOffset: p.pos, dataStride: 12)
-                let nrmSource = SCNGeometrySource(data: binData, semantic: .normal,
-                                                  vectorCount: p.nv, usesFloatComponents: true,
-                                                  componentsPerVector: 3, bytesPerComponent: 4,
-                                                  dataOffset: p.nrm, dataStride: 12)
-                let uvSource = SCNGeometrySource(data: binData, semantic: .texcoord,
-                                                 vectorCount: p.nv, usesFloatComponents: true,
-                                                 componentsPerVector: 2, bytesPerComponent: 4,
-                                                 dataOffset: p.uv, dataStride: 8)
-                let indexData = binData.subdata(in: p.idx..<p.idx + p.ic * 4)
-                let element = SCNGeometryElement(data: indexData, primitiveType: .triangles,
-                                                 primitiveCount: p.ic / 3, bytesPerIndex: 4)
-                let geo = SCNGeometry(sources: [posSource, nrmSource, uvSource], elements: [element])
-                geo.materials = [materials[min(p.mat, materials.count - 1)]]
-                let child = SCNNode(geometry: geo)
-                nodes[i].addChildNode(child)
+                autoreleasepool {
+                    let posData = binData.subdata(in: p.pos..<p.pos + p.nv * 12)
+                    let nrmData = binData.subdata(in: p.nrm..<p.nrm + p.nv * 12)
+                    let uvData = binData.subdata(in: p.uv..<p.uv + p.nv * 8)
+                    let posSource = SCNGeometrySource(data: posData, semantic: .vertex,
+                                                      vectorCount: p.nv, usesFloatComponents: true,
+                                                      componentsPerVector: 3, bytesPerComponent: 4,
+                                                      dataOffset: 0, dataStride: 12)
+                    let nrmSource = SCNGeometrySource(data: nrmData, semantic: .normal,
+                                                      vectorCount: p.nv, usesFloatComponents: true,
+                                                      componentsPerVector: 3, bytesPerComponent: 4,
+                                                      dataOffset: 0, dataStride: 12)
+                    let uvSource = SCNGeometrySource(data: uvData, semantic: .texcoord,
+                                                     vectorCount: p.nv, usesFloatComponents: true,
+                                                     componentsPerVector: 2, bytesPerComponent: 4,
+                                                     dataOffset: 0, dataStride: 8)
+                    let indexData = binData.subdata(in: p.idx..<p.idx + p.ic * 4)
+                    let element = SCNGeometryElement(data: indexData, primitiveType: .triangles,
+                                                     primitiveCount: p.ic / 3, bytesPerIndex: 4)
+                    let geo = SCNGeometry(sources: [posSource, nrmSource, uvSource], elements: [element])
+                    geo.materials = [materials[min(p.mat, materials.count - 1)]]
+                    let child = SCNNode(geometry: geo)
+                    nodes[i].addChildNode(child)
+                }
+                built += 1
+                if built % 16 == 0 { mark("网格 \(built)/\(file.prims.count)") }
             }
         }
-        mark("网格完成")
+        mark("网格完成 \(built)")
 
         let root = SCNNode()
         for (i, spec) in file.nodes.enumerated() {
