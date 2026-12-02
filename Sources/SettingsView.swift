@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("svw.passatkey.compact") private var compactMode = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = false
     @AppStorage("svw.passatkey.orbitStage") private var orbitStage = ""
+    @AppStorage("svw.passatkey.shell") private var useShell = true
     private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
     private var knownCount: Int { cred.commands.filter { !$0.value.isEmpty }.count }
@@ -19,6 +20,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
+                Section(header: Text("界面"),
+                        footer: Text("「帕萨特随行」是第三方那套前端跑在 WKWebView 里，登录、车况、上锁解锁、签到都接到了本机；其余功能只在界面上，点了会提示还没接。")) {
+                    Toggle(isOn: $useShell) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("第三方界面")
+                            Text("切回就是这套原生界面，凭据是同一份")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+
                 Section(header: Text("页面"),
                         footer: Text("精简模式只留四颗常用按钮和签到卡，3D 车模、车况四宫格、更多功能都收起来。")) {
                     Toggle(isOn: $compactMode) {

@@ -4,8 +4,13 @@ import UIKit
 
 struct RootView: View {
     @StateObject private var store = ConfigStore()
-    @StateObject private var nokey = NokeyStore()
+    @StateObject private var nokey: NokeyStore
     @StateObject private var locator = LocationService()
+
+    /// 允许外部把同一个 NokeyStore 传进来，避免壳界面和原生界面各存一份凭据。
+    init(nokey: NokeyStore? = nil) {
+        _nokey = StateObject(wrappedValue: nokey ?? NokeyStore())
+    }
 
     @State private var showSettings = false
     @State private var showLogin = false

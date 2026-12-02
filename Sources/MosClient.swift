@@ -189,8 +189,18 @@ final class MosClient {
         return (obj["code"] as? String) == "000000"
     }
 
-    // MARK: - 3. 银基临时凭证
+    /// V 豆余额。签到页顶上的大数字读的就是这个。
+    func points(token: String, userId: String) async throws -> Int? {
+        let url = "https://api.mos.csvw.com/mos/user/api/v1/app/member/social/info/users/\(userId)"
+        let obj = try await request(url, method: "GET", headers: headers(token: token),
+                                    body: nil, contentType: nil)
+        guard let d = obj["data"] as? [String: Any] else { return nil }
+        if let n = d["pointCount"] as? NSNumber { return n.intValue }
+        if let n = d["pointCount"] as? String, let v = Int(n) { return v }
+        return nil
+    }
 
+    // MARK: - 3. 银基临时凭证
     func credential(session: MosSession) async throws -> String {
         let obj = try await request(Self.mosBase + "/v1/yinji/credential/\(session.userId)",
                                     method: "GET", headers: headers(token: session.accessToken),

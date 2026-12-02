@@ -25,6 +25,8 @@ struct NokeyCredential: Codable, Equatable {
     var appVersion: String = "5.2.2"
     var sdkVersion: String = "4.14.2"
     var osVersion: String = "27.2"
+    /// 登录用的手机号，只用来显示，不参与签名
+    var mobile: String?
     /// 这个账号名下的全部车（可选，旧数据没有这段照样能解出来）
     var vehicles: [VehicleSummary]?
     /// 服务端返回的指令能力原文，用来补全 commandValue
@@ -311,6 +313,7 @@ final class NokeyClient {
         fresh.mosAccessToken = session.accessToken
         fresh.mosUserId = session.userId
         fresh.mosRefreshToken = session.refreshToken
+        fresh.mobile = mobile
         // 保留用户已经填过的指令编码
         if let existing = UserDefaults.standard.data(forKey: "svw.passatkey.nokey.v2"),
            let old = try? JSONDecoder().decode(NokeyCredential.self, from: existing),

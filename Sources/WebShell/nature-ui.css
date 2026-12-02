@@ -1,0 +1,375 @@
+/* Shared redesign: spacious Tide-inspired layout, Feishu reference colors.
+   Shared components cover main pages, nested pages and native-backed sheets. */
+:root {
+ --bg:#f5f6f8; --surface:#ffffff; --surface-soft:#eff0f2; --ink:#1f2329;
+ --muted:#646a73; --text-subtle:#68717e; --accent:#416cf0; --blue:#345ac3;
+ --green:#207858; --amber:#986017; --danger:#bf354a; --warm:#fff1db;
+ --line:#1f232917; --tint:#ebf0ff; --radius:24px; --selected-border:#8eabf5;
+ --glass-fill:#ffffff; --glass-edge:#ffffffb3; --glass-shadow:none; --glass-inset:none;
+ --glass-control:#ffffff; --glass-nav:#ffffffde; --glass-selected:#e9efff;
+ --sheet:#f5f6f8; --field-fill:#eff1f5; --control-fill:#ebf0ff;
+ --feature-fill:#eaf0ff; --hero-fill:#e4ecff; --hero-ink:#2d4f9a; --hero-muted:#526998;
+ --icon-blue:brightness(0) saturate(100%) invert(41%) sepia(85%) saturate(1892%) hue-rotate(211deg);
+ --icon-slate:brightness(0) saturate(100%) invert(38%) sepia(11%) saturate(492%) hue-rotate(178deg);
+ --icon-teal:brightness(0) saturate(100%) invert(39%) sepia(27%) saturate(1172%) hue-rotate(119deg);
+}
+/* Service status uses the current theme's surface and readable semantic color. */
+html .vehicle-service .badge { background:var(--surface-soft); color:var(--green); }
+html .vehicle-service .badge.neutral { color:var(--muted); }
+html[data-theme=dark] {
+ --bg:#15171c; --surface:#22252d; --surface-soft:#2d313b; --ink:#eef2fa;
+ --muted:#b6bdca; --text-subtle:#acb5c5; --accent:#9abbff; --blue:#a4c1ff;
+ --green:#9bd6b8; --amber:#f0c38c; --danger:#ffabb9; --warm:#403326;
+ --line:#c9d6ec20; --tint:#2d3e63; --selected-border:#829dd0;
+ --glass-fill:#22252d; --glass-edge:#dce6ff17; --glass-shadow:none; --glass-inset:none;
+ --glass-control:#303542; --glass-nav:#22252deb; --glass-selected:#34476d;
+ --sheet:#1c2028; --field-fill:#2d3341; --control-fill:#2f3e5b;
+ --feature-fill:#2a3855; --hero-fill:#293d64; --hero-ink:#e0eaff; --hero-muted:#bdcce8;
+ --icon-blue:brightness(0) saturate(100%) invert(76%) sepia(29%) saturate(970%) hue-rotate(185deg);
+ --icon-slate:brightness(0) saturate(100%) invert(78%) sepia(10%) saturate(460%) hue-rotate(177deg);
+ --icon-teal:brightness(0) saturate(100%) invert(80%) sepia(19%) saturate(498%) hue-rotate(112deg);
+}
+html .app,html[data-theme=dark] .app { background:var(--bg); background-image:none; }
+html .app main { padding:27px 24px calc(116px + env(safe-area-inset-bottom)); }
+body { font-weight:400; }
+html h1,html h2,html h3,html h4 { font-weight:500; }
+html .page-header { min-height:68px; margin-bottom:27px; }
+html .page-header h1,html #control .page-header h1,html #services .page-header h1,html #account .page-header h1 { font-size:30px; font-weight:500; letter-spacing:1px; }
+html .page-header p { margin-top:10px; font-size:12px; letter-spacing:.4px; }
+html .page-header .icon-button,html .home-header .icon-button { border:0; background:var(--surface); box-shadow:none; width:43px; height:43px; }
+html .icon-button img { filter:var(--icon-slate); }
+html .header-icon { filter:var(--icon-slate); opacity:.7; }
+html :is(.glass,.control-tile,.digital-connect,.digital-settings-section,.records-health-groups,.service-account-list) { border:0; box-shadow:none; border-radius:24px; }
+html .primary,html .remote-actions>button:first-child { background:var(--accent); border:1px solid var(--accent); color:#ffffff; border-radius:999px; box-shadow:none; min-height:52px; font-weight:500; }
+html[data-theme=dark] .primary,html[data-theme=dark] .remote-actions>button:first-child { background:var(--accent); border-color:var(--blue); color:#152746; }
+html .outline { background:var(--surface); border:1px solid var(--line); border-radius:999px; color:var(--blue); box-shadow:none; min-height:44px; }
+html button { -webkit-tap-highlight-color:transparent; }
+html button:focus-visible,html summary:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+html input:focus-visible,html select:focus-visible,html textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+html button:active { transform:translateY(1px); }
+html .section-heading h2,html .service-section-title { font-size:16px; font-weight:500; letter-spacing:.4px; }
+html .section-heading>button { color:var(--blue); font-size:11px; }
+html .quiet { color:var(--text-subtle); font-size:11px; line-height:1.8; }
+html .bottom-nav { left:16px; right:16px; bottom:calc(12px + env(safe-area-inset-bottom)); width:calc(100% - 32px); max-width:488px; margin:auto; min-height:72px; border-radius:999px; border:1px solid var(--glass-edge); background:var(--glass-nav); box-shadow:inset 0 1px 0 #ffffff8c,0 6px 28px #2630230c; padding:6px; backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+html[data-theme=dark] .bottom-nav { border-color:var(--glass-edge); box-shadow:inset 0 1px 0 #ffffff0c,0 6px 28px #0002; }
+html .bottom-nav button { min-height:58px; font-weight:400; }
+html .bottom-nav .selected { color:var(--blue); font-weight:500; }
+html .bottom-nav button.selected::before { background:var(--glass-selected); border:0; box-shadow:none; }
+html .bottom-nav img { filter:var(--icon-slate); width:21px; height:21px; }
+/* Home: a wide vehicle, one large reading, then four concise state indicators. */
+html .home-header { margin:0 0 20px; padding:0; align-items:center; }
+html .home-vehicle-heading h1 { font-size:25px; font-weight:500; letter-spacing:.4px; margin-top:7px; }
+html .brand-eyebrow { color:var(--muted); font-size:9px; letter-spacing:3px; }
+html .brand-eyebrow>span { border:0; padding:0; color:var(--blue); }
+html #overview .home-summary { background:transparent; border:0; box-shadow:none; border-radius:0; padding:0; margin:0 -24px 13px; }
+html .home-display-toolbar { padding:0 24px; min-height:35px; margin-bottom:10px; }
+html .home-display-toolbar .garage-label { font-size:11px; font-weight:400; letter-spacing:2px; color:var(--muted); }
+html .vehicle-view-switch { background:var(--surface-soft); border:0; box-shadow:none; padding:3px; }
+html .vehicle-view-switch .selected { background:var(--surface); box-shadow:none; }
+html .home-display-toolbar>#scene-photo-manage { font-size:11px; color:var(--blue); }
+html .home-summary-main,html .home-summary-main:has(.home-model-wrap:not([hidden])) { grid-template-rows:156px auto; }
+html .home-model-wrap { height:156px; }
+html .home-car-preview { height:156px; border-radius:0; background:var(--surface-soft); }
+html .home-car-preview>img { object-fit:contain; }
+html .home-model-host { position:absolute; inset:0; height:100%; }
+html .home-model-wrap>.home-model-poster { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; border-radius:0; background:var(--surface-soft); overflow:hidden; }
+html .home-model-poster>img { width:100%; height:100%; object-fit:cover; }
+html .home-model-poster>span { position:absolute; bottom:11px; right:24px; display:flex; align-items:center; gap:7px; background:#ffffffed; color:#34558e; padding:6px 11px; border-radius:99px; font-size:10px; }
+html .home-model-poster>span>img { width:15px; height:15px; filter:var(--icon-slate); }
+html .home-model-poster[aria-busy=true]>span { opacity:.55; }
+html .home-model-poster:not([hidden])~#home-model-expand,html .home-model-poster:not([hidden])~span { visibility:hidden; }
+html .home-model-wrap>span { left:24px; }
+html #home-model-expand { right:24px; color:var(--blue); }
+html .home-range { padding:17px 24px 12px; }
+html .home-range>span { font-size:11px; letter-spacing:1px; margin:0 0 6px; }
+html .home-range b { font-size:68px; font-weight:350; letter-spacing:-2px; }
+html .home-range strong small { font-size:12px; margin-bottom:8px; }
+html .home-range>small { font-size:9px; margin-bottom:10px; }
+html .home-daily-metrics { margin:4px 24px 0; padding:16px 0 0; border-top:1px solid var(--line); }
+html .home-metric { padding:0 12px; gap:5px; }
+html .home-metric strong { font-size:22px; font-weight:450; letter-spacing:-.5px; }
+html .home-metric-mileage strong { font-size:21px; }
+html .home-metric>span { font-size:10px; }
+html .home-metric>small { font-size:9px; }
+html .home-sync-bar { margin:16px 0 0; gap:6px; }
+html .home-sync-bar>#read { min-height:35px; border:0; padding:7px 12px; border-radius:99px; background:var(--control-fill); box-shadow:none; font-size:11px; }
+html .home-sync-bar>#read img { width:15px; height:15px; filter:var(--icon-blue); }
+html .home-update-time { color:var(--muted); font-size:9px; }
+html #overview>#freshness { margin:4px 0 19px; padding:0; background:none; border:0; font-size:10px; }
+html #overview .home-status { margin-bottom:23px; }
+html .home-status-grid { gap:0; }
+html .home-status .section-heading { margin-bottom:10px; }
+html .home-status-tile,html .home-status-tile:has(.neutral) { background:none; border:0; border-radius:0; padding:9px 1px; box-shadow:none; min-height:102px; gap:3px; }
+html .home-status-tile>img { width:24px; height:24px; padding:0; margin:0 0 7px; }
+html .home-status-tile>span { font-size:10px; }
+html .home-status-tile .badge { font-size:12px; font-weight:500; }
+html .home-status-tile>small { font-size:8px; }
+html .home-status-tile:has(.warn),html .home-status-tile:has(.error) { background:var(--warm); border-radius:18px; }
+html #overview .home-control-grid>button { border-radius:22px; border:0; background:var(--surface); min-height:83px; box-shadow:none; font-size:11px; }
+html #overview .home-control-grid>button img { width:24px; height:24px; }
+html .home-update-request { font-size:12px; }
+html .home-shortcuts>button,html .home-journeys>button,html .home-tyre-link { border:0; box-shadow:none; background:var(--surface); border-radius:20px; }
+html .home-shortcuts b,html .home-journeys span,html .home-tyre-link b { font-weight:500; }
+/* Data: individual instruments remain grouped by their meaningful colors. */
+html .insights-heading { margin:0 0 16px; color:var(--muted); font-size:11px; }
+html .insights-heading b { color:var(--ink); font-weight:450; font-size:20px; }
+html .search { background:var(--surface); border:0; border-radius:99px; box-shadow:none; min-height:50px; }
+html .search>img { filter:var(--icon-slate); width:20px; height:20px; }
+html .view-switch { background:var(--surface-soft); border:0; box-shadow:none; padding:4px; }
+html .view-switch .chosen { background:var(--surface); box-shadow:none; }
+html .filter-row { gap:7px; margin:17px 0; }
+html .filter-row>button { border:0; background:transparent; color:var(--muted); min-height:36px; padding:7px 12px; }
+html .filter-row .chosen { background:var(--control-fill); color:var(--ink); box-shadow:none; }
+html #field-list.data-card-grid { gap:8px; }
+html #field-list.data-card-grid .friendly-item { border:0; border-radius:21px; background:var(--surface); box-shadow:none; min-height:142px; padding:15px 6px 12px; }
+html #field-list.data-card-grid .data-card-symbol { background:var(--data-chip); width:33px; height:33px; border-radius:50%; box-shadow:none; }
+html #field-list.data-card-grid .friendly-copy b { font-size:10px; font-weight:400; color:var(--muted); }
+html #field-list.data-card-grid .friendly-item>strong { font-size:13px; font-weight:500; }
+html #field-list.data-card-grid .friendly-item>strong.is-numeric { font-size:19px; font-weight:450; }
+html[data-theme=dark] #field-list.data-card-grid .friendly-item { background:var(--surface); border:0; }
+/* Control: restful two-column tools and a botanical comfort panel. */
+html .control-heading { margin-top:0; margin-bottom:13px; }
+html .control-bento { gap:12px; }
+html .control-bento .control-tile { padding:21px 19px; min-height:111px; border-radius:24px; background:var(--surface); gap:13px; }
+html .control-bento [data-control-kind=doors] { min-height:160px; background:var(--feature-fill); padding:25px 23px; }
+html .control-bento .control-tile>img:first-child { width:25px; height:25px; }
+html .control-bento .control-car-visual { width:174px; height:147px; right:16px; bottom:-5px; transform:rotate(62deg); filter:drop-shadow(0 8px 9px #34463326); }
+html .control-tile-copy>span { font-size:16px; font-weight:500; }
+html .control-tile-copy>small { font-size:10px; }
+html .control-bento [data-control-kind=doors] .control-tile-copy>span { font-size:22px; font-weight:450; }
+html .climate { margin-top:23px; padding:22px; background:var(--feature-fill); border-radius:27px; border:0; }
+html .climate h2 { font-size:23px; font-weight:450; }
+html .climate>div:last-child { margin-top:25px; gap:7px; }
+html .climate>div:last-child button { background:var(--glass-fill); border:0; border-radius:20px; min-height:83px; }
+html .climate strong { font-size:27px; font-weight:450; color:var(--ink); }
+html .schedule-entry { background:var(--surface); padding:19px; border-radius:22px; }
+html .schedule-entry b { font-weight:500; font-size:15px; }
+html .digital-key-card { background:#263f75; color:#ffffff; border:0; border-radius:27px; box-shadow:none; padding:23px 23px 0; }
+html .key-topline { border:0; opacity:.9; }
+html .key-topline>span { color:#dde8ff; font-size:9px; letter-spacing:2px; }
+html .key-card-content { min-height:178px; }
+html .key-card-content h2 { font-size:27px; font-weight:450; letter-spacing:1px; color:#ffffff; }
+html .key-card-content :is(b,p,small),html[data-theme=dark] .key-card-content :is(p,small) { color:#dde8ff; }
+html .key-card-content .key-car { height:164px; width:96px; filter:drop-shadow(0 14px 13px #302b3626); }
+html .key-card-content button,html[data-theme=dark] .key-card-content button { background:#ffffff; color:#3456a2; border:0; box-shadow:none; border-radius:99px; min-height:40px; font-size:11px; }
+html .key-card-content button img { filter:brightness(.4); }
+html .key-footer { background:#0000000b; margin:0 -23px; padding:15px 23px; border-top:1px solid #ffffff1f; color:#d9e5ff; }
+html .key-footer img,html .key-topline img { filter:brightness(0) invert(1); opacity:.8; }
+html .control-links button { background:var(--surface); border-radius:22px; min-height:99px; }
+/* Service: clear categories, compact copy and muted semantic accent colors. */
+html .service-banner { min-height:177px; padding:28px 23px; margin-bottom:29px; background:var(--hero-fill); color:var(--hero-ink); border:0; border-radius:27px; box-shadow:none; }
+html .service-banner h2 { color:var(--hero-ink); font-weight:450; font-size:31px; letter-spacing:2px; margin:12px 0; }
+html .service-banner p { color:var(--hero-muted); font-size:12px; letter-spacing:1px; }
+html .service-banner>img { width:91px; height:159px; right:18px; bottom:-5px; transform:rotate(-19deg); filter:drop-shadow(0 10px 9px #27332440); }
+html[data-theme=dark] .service-banner>img { filter:drop-shadow(0 10px 9px #1119); }
+html .service-section-title { margin:25px 1px 14px; }
+html .service-daily-grid { gap:12px; }
+html .service-daily-grid .service-entry { min-height:161px; padding:21px 19px; border-radius:25px; gap:19px; background:var(--surface); }
+html .service-symbol { width:42px; height:42px; border-radius:50%; background:var(--control-fill); }
+html .service-daily-grid .service-entry>.service-symbol { flex-basis:42px; width:42px; height:42px; }
+html .service-symbol>img { width:23px; height:23px; }
+html .service-entry b { font-size:16px; font-weight:500; }
+html .service-entry small { font-size:11px; line-height:1.7; }
+html .service-account-list { padding:0 19px; background:var(--surface); }
+html .service-account-list .service-entry { background:none; min-height:85px; border-bottom:1px solid var(--line); }
+html .service-account-list .service-entry:last-child { border-bottom:0; }
+/* Account: one identity area, followed by uncluttered grouped settings. */
+html .account-status { background:var(--feature-fill); border-radius:27px; min-height:127px; padding:27px 23px; gap:18px; }
+html .account-status>.avatar { width:59px; height:59px; flex-basis:59px; background:var(--surface); }
+html .account-status h2 { font-size:17px; font-weight:500; }
+html .account-status p { font-size:12px; margin-top:6px; }
+html .account-status>.status-dot { width:6px; height:6px; flex-basis:6px; }
+html .account-panel { background:transparent; padding:0; border:0; border-radius:0; margin:29px 0; }
+html .account-panel>h2 { padding:0 1px 12px; margin:0; font-size:12px; font-weight:400; color:var(--muted); letter-spacing:1px; border:0; }
+html .account-panel .settings-button { min-height:72px; padding:17px 18px; background:var(--surface); border:0; border-bottom:1px solid var(--line); border-radius:0; }
+html .account-panel .settings-button:nth-child(2) { border-radius:23px 23px 0 0; }
+html .account-panel .settings-button:last-child { border-radius:0 0 23px 23px; border:0; }
+html .account-panel .settings-button:nth-child(2):last-child { border-radius:23px; }
+html .account-panel .settings-button>img:first-child { width:22px; height:22px; filter:var(--icon-slate); }
+html .account-panel .settings-button span { font-size:14px; font-weight:400; }
+html .account-panel .settings-button b { font-size:14px; font-weight:400; }
+html .account-panel .settings-button small { font-size:11px; }
+html .account-form { padding:26px 22px; margin-top:20px; border-radius:25px; }
+html .account-form h2 { font-size:23px; font-weight:450; line-height:1.5; }
+html .input-row { border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; padding:12px 0; min-height:61px; }
+html .input-row input,html[data-theme=dark] .input-row input { background:transparent; font-size:15px; }
+html .login-methods { background:var(--surface-soft); padding:4px; border-radius:99px; border:0; }
+html .login-methods>button { border-radius:99px; min-height:40px; font-size:12px; }
+html .login-methods>button[aria-pressed=true] { background:var(--surface); box-shadow:none; color:var(--ink); }
+html .consent { font-size:11px; line-height:1.8; color:var(--muted); }
+/* Secondary and tertiary destinations share the same paper and typography. */
+html .subpage .page-header h1 { font-size:25px; letter-spacing:.5px; font-weight:500; }
+html dialog,html[data-theme=dark] dialog { background:var(--sheet); color:var(--ink); border:1px solid var(--glass-edge); border-radius:30px; padding:0 24px 27px; box-shadow:0 20px 80px #26312324; }
+html dialog::backdrop { background:#26312666; backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+html .dialog-header { padding-top:22px; min-height:93px; margin-bottom:19px; background:var(--sheet); border:0; }
+html .dialog-header h2 { font-size:23px; font-weight:450; letter-spacing:.5px; }
+html .dialog-header .icon-button { background:var(--surface); border:0; }
+html #detail-body p { line-height:1.8; font-size:13px; }
+html #detail-body :is(h3,h4) { font-weight:500; }
+html :is(.remote-status,.family-record h4,.keys-own-heading h3,.smart-home-provider h4,.license-card h3) { font-weight:500; }
+html .remote-hero { margin:8px 0 25px; }
+html .remote-hero img { width:38px; height:38px; filter:var(--icon-blue); }
+html .remote-status { font-size:22px!important; font-weight:450; }
+html .remote-actions { margin-top:27px; gap:12px; }
+html .remote-climate-dashboard,html[data-theme=dark] .remote-climate-dashboard { background:var(--feature-fill); border-radius:25px; padding:25px 22px; min-height:233px; }
+html .remote-climate-dashboard.effect-heat { background:var(--warm); }
+html .remote-climate-reading strong { color:var(--ink); font-size:60px; font-weight:350; }
+html .remote-climate-reading :is(small,span) { color:var(--muted); }
+html .remote-climate-shortcuts>button { background:var(--surface); border-radius:99px; }
+html .remote-temperature-stepper { background:var(--surface); border:0; min-height:90px; border-radius:24px; }
+html .remote-temperature-stepper>button { width:44px; height:44px; border:0; background:var(--control-fill); color:var(--blue); }
+html .remote-temperature-stepper input { font-size:34px; font-weight:400; }
+html :is(.connection-note,.digital-notice,.records-notice,.remote-feedback,.records-feedback) { border:0; border-radius:17px; background:var(--control-fill); color:var(--blue); padding:15px; }
+html :is(.remote-feedback.failed,.source-banner.old) { background:var(--warm); color:var(--amber); }
+html :is(.family-record,.keys-own-card,.smart-home-provider,.smart-home-mode,.smart-home-fence,.smart-home-device,.smart-home-candidate,.license-card,.climate-booking,.climate-form,.alert-form,.alert-rule,.map-address-card,.records-manual-plan) { background:var(--surface); border:0; box-shadow:none; border-radius:24px; }
+html .family-hero,html .smart-home-hero { padding-bottom:25px; margin-bottom:2px; }
+html .family-symbol,html .smart-home-symbol { background:var(--feature-fill); border-radius:50%; }
+html .family-record { padding:22px 20px; }
+html .family-record h4 { font-size:18px; font-weight:450; }
+html .family-status { border:0; background:var(--control-fill); color:var(--blue); }
+html .family-gift-entry,html .keys-invite-entry { min-height:65px; font-weight:400; color:var(--blue); }
+html .keys-invite-editor { border:0; border-radius:24px; background:var(--surface); padding:0 20px; }
+html .keys-own-card { padding:25px 22px; background:var(--feature-fill); color:var(--ink); }
+html .keys-own-heading h3 { font-size:25px; font-weight:450; }
+html .keys-stat { border-radius:20px; background:var(--surface); }
+html .keys-stat strong { font-weight:450; }
+html .keys-create { background:transparent; }
+html .keys-create input,html .family-gift-form :is(input:not([type=checkbox]),select),html :is(.alert-field,.climate-field,.map-address-field) :is(input,select),html .smart-home-ui select { background:var(--field-fill); border:1px solid transparent; border-radius:16px; color:var(--ink); }
+html .keys-create-label,html .family-gift-label { font-weight:400; }
+html :is(.family-more,.smart-home-more,.keys-share) .primary { background:var(--surface); color:var(--blue); border-color:var(--line); }
+html .digital-setting-result { border:0; border-radius:25px; background:var(--feature-fill); padding:30px 23px; min-height:140px; }
+html .digital-setting-result strong { font-size:32px; font-weight:400; }
+html .digital-settings-section { background:var(--surface); overflow:hidden; }
+html .digital-setting-row { min-height:83px; }
+html .digital-setting-copy strong { font-size:15px; font-weight:400; }
+html .digital-setting-row>.digital-setting-switch.enabled,html[data-theme=dark] .digital-setting-row>.digital-setting-switch.enabled { background:var(--accent); border-color:var(--blue); }
+html .digital-setting-switch:after { background:var(--surface); }
+html .climate-clock { font-size:43px; font-weight:350; letter-spacing:0; }
+html .climate-temperature { font-size:21px; font-weight:450; }
+html .climate-field input[type=time] { background:var(--feature-fill); font-size:43px; font-weight:350; min-height:104px; border-radius:23px; }
+html .climate-field input[type=number] { font-size:30px; font-weight:400; }
+html .climate-weekdays span { border-radius:99px; background:var(--field-fill); border:1px solid transparent; }
+html .climate-weekdays input:checked+span { background:var(--control-fill); color:var(--blue); border-color:var(--selected-border); }
+html .alert-rule-heading b { font-weight:450; }
+html .records-health-overview,html .records-maintenance-overview { background:var(--feature-fill); border:0; color:var(--ink); border-radius:27px; box-shadow:none; }
+html .records-maintenance-countdown b { color:var(--ink); font-size:42px; font-weight:350; }
+html .records-health-overview .records-hero-icon { filter:var(--icon-blue); }
+html .records-health-groups { background:var(--surface); }
+html .records-tabs { background:var(--surface-soft); border:0; padding:4px; }
+html .records-tabs .chosen { background:var(--surface); box-shadow:none; }
+html .records-manual-heading { padding:0 0 25px; }
+html .records-manual-index { background:var(--control-fill); color:var(--blue); border-radius:50%; }
+html .records-reservation { background:var(--surface); border-radius:25px; }
+html .scene-card { background:var(--surface); border:0; border-radius:25px; }
+html .scene-card-heading h2 { font-size:23px; font-weight:450; }
+html .scene-part-chip[aria-pressed=true],html .scene-angle-actions button { background:var(--control-fill); color:var(--blue); }
+html .scene-selection { border-radius:22px; background:var(--feature-fill); }
+html .appearance-options>button { border-radius:99px; border-color:var(--line); background:var(--surface); font-weight:400; }
+html .appearance-options>button.chosen { background:var(--control-fill); color:var(--blue); border-color:var(--selected-border); }
+html .toast { background:var(--ink); color:var(--bg); border:0; box-shadow:0 8px 30px #2530241a; border-radius:99px; }
+html[data-render-tier=software] .bottom-nav,html[data-render-tier=software] dialog::backdrop { backdrop-filter:none; -webkit-backdrop-filter:none; }
+html[data-render-tier=software] .bottom-nav { background:var(--surface); }
+@media (prefers-reduced-transparency:reduce) { html .bottom-nav { background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; } html dialog::backdrop { backdrop-filter:none; -webkit-backdrop-filter:none; } }
+@media (max-width:379px) {
+ html .app main { padding:22px 17px calc(112px + env(safe-area-inset-bottom)); }
+ html #overview .home-summary { margin-left:-17px; margin-right:-17px; }
+ html .home-display-toolbar { padding:0 17px; }
+ html .home-range { padding:14px 17px 10px; }
+ html .home-range b { font-size:58px; }
+ html .home-range>small { font-size:8px; }
+ html .home-daily-metrics { margin-left:17px; margin-right:17px; padding-top:13px; }
+ html .home-metric { padding:0 8px; }
+ html .home-metric strong { font-size:20px; }
+ html .home-metric-mileage strong { font-size:18px; }
+ html .home-metric>span { font-size:9px; }
+ html .home-summary-main,html .home-summary-main:has(.home-model-wrap:not([hidden])) { grid-template-rows:136px auto; }
+ html .home-model-wrap,html .home-car-preview { height:136px; }
+ html .home-sync-bar { margin-top:13px; }
+ html #overview>#freshness { margin-bottom:14px; }
+ html .home-status-tile { min-height:97px; }
+ html .home-status-tile .badge { font-size:11px; }
+ html .control-bento .control-tile { padding:19px 15px; gap:10px; min-height:104px; }
+ html .control-tile-copy>span { font-size:14px; }
+ html .control-bento .control-car-visual { width:143px; right:5px; height:127px; }
+ html .control-bento [data-control-kind=doors] { min-height:147px; padding:22px 19px; }
+ html .climate { padding:18px; }
+ html dialog { padding:0 19px 23px; }
+ html .service-daily-grid .service-entry { padding:20px 16px; }
+ html .service-banner { padding:24px 20px; min-height:165px; }
+ html .service-banner h2 { font-size:28px; }
+ html .service-banner>img { right:8px; width:78px; }
+ html .account-status { padding:24px 18px; gap:13px; }
+ html .account-status h2 { font-size:15px; }
+ html .account-status>.avatar { width:50px; height:50px; flex-basis:50px; }
+ html .page-header h1,html #control .page-header h1,html #services .page-header h1,html #account .page-header h1 { font-size:28px; }
+ html #field-list.data-card-grid .friendly-item { min-height:140px; padding-left:4px; padding-right:4px; }
+ html #field-list.data-card-grid .friendly-item>strong.is-numeric { font-size:17px; }
+ html #field-list.data-card-grid .friendly-copy b { font-size:9px; }
+}
+/* Reset the old centered full-width dock positioning. */
+html .bottom-nav { transform:none; }
+html .home-header { margin-bottom:13px; }
+html .home-display-toolbar { margin-bottom:5px; }
+html .home-summary-main,html .home-summary-main:has(.home-model-wrap:not([hidden])) { grid-template-rows:145px auto; }
+html .home-model-wrap,html .home-car-preview { height:145px; }
+html .home-range { padding-top:13px; padding-bottom:8px; }
+html #overview>#freshness { margin-bottom:13px; }
+@media(max-width:379px) {
+ html .home-summary-main,html .home-summary-main:has(.home-model-wrap:not([hidden])) { grid-template-rows:129px auto; }
+ html .home-model-wrap,html .home-car-preview { height:129px; }
+}
+/* Retain photographic detail in both themes; SVG tint never applies to a car. */
+html[data-theme=dark] .control-bento .control-tile>.control-car-visual { filter:drop-shadow(0 8px 10px #0003); }
+html[data-theme=dark] .climate { background:var(--feature-fill); }
+html[data-theme=dark] .outline { border-color:var(--line); background:var(--surface); color:var(--blue); }
+html[data-theme=dark] .digital-key-card { background:#2c4372; }
+html .digital-setting-row>.digital-setting-switch.is-on,html[data-theme=dark] .digital-setting-row>.digital-setting-switch.is-on { background:var(--accent); border-color:var(--blue); }
+html .digital-setting-switch:after { background:#ffffff; }
+html .keys-record-actions>.keys-revoke,html[data-theme=dark] .keys-record-actions>.keys-revoke { background:var(--control-fill); color:var(--blue); border-color:transparent; }
+html .keys-record-actions>button,html .family-gift-submit { font-weight:400; }
+html :is(.family-keys-ui,.keys-ui,.smart-home-ui,.map-addresses-ui) :is(h3,h4,h5) { color:var(--ink); font-weight:500; }
+html .keys-ui :is(.keys-read-time,.keys-record-note,.keys-record-validity,.keys-create-eligibility,.keys-share>p) { color:var(--muted)!important; }
+html .keys-ui :is(.keys-cache-note,.keys-progress,.keys-feedback),html .smart-home-bound { background:var(--control-fill); color:var(--blue)!important; border:0; border-radius:18px; }
+html .keys-ui .keys-feedback.is-error { background:var(--warm); color:var(--danger)!important; }
+html .keys-stat { border:0; }
+html .keys-stat>b,html .smart-home-bound strong { color:var(--ink); }
+html :is(.keys-stat>span,.keys-stat>b small,.smart-home-meta,.smart-home-actions,.smart-home-heading small,.smart-home-time,.family-heading small,.family-time) { color:var(--muted); }
+html :is(.family-empty,.family-notice,.smart-home-notice,.smart-home-feedback) { background:var(--control-fill); color:var(--blue); }
+html :is(.family-feedback.is-error,.smart-home-feedback.is-error) { background:var(--warm); color:var(--danger); }
+html .records-bar-fill { background:#bfd0f5; }
+html .records-chart-column.is-selected .records-bar-fill { background:var(--accent); box-shadow:none; }
+html .records-chart-column.is-selected { background:var(--control-fill); }
+html .records-chart-column.is-selected .records-bar-date,html .records-bar-value { color:var(--blue); }
+html .records-chart-heading h2,html .records-selected-trip .section-heading h2,html .records-selected-trip .records-metric>b,html .records-health-heading h2,html .records-health-overview .records-metric>b,html .records-health-group-heading h3,html .records-health-count { color:var(--ink); font-weight:450; }
+html .records-health-overview .records-health-summary,html .records-health-overview .records-health-delay { color:var(--muted); }
+html .records-health-overview .records-notice { color:var(--blue)!important; background:var(--control-fill); }
+html .records-chart-heading p,html .records-chart-unit,html .records-chart-caption,html .records-chart-axis,html .records-bar-date,html .records-health-group-empty { color:var(--muted); }
+html .records-selected-trip .records-metric,html .records-health-overview .records-metric { background:var(--surface); border:0; }
+html .records-selected-trip .records-metric>span,html .records-selected-trip .records-metric>b small,html .records-health-overview .records-metric>span,html .records-health-overview .records-metric>b small { color:var(--muted); }
+html[data-theme=dark] .records-health-overview,html[data-theme=dark] .records-maintenance-overview { background:var(--feature-fill); }
+html .climate-weekdays { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; }
+html .climate-weekdays legend { grid-column:1/-1; }
+html .climate-weekdays label { min-width:0; }
+html .climate-weekdays span { padding:11px 0; font-size:11px; }
+
+/* The selected navigation item uses the same blue as primary actions. */
+html .bottom-nav .selected img { filter:var(--icon-blue); }
+html .appearance-options>button.chosen,html .filter-row .chosen { color:var(--blue); }
+html .family-gift-input:focus,html .family-gift-select:focus,html .keys-create input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+html .remote-temperature-stepper>input { background:var(--field-fill); color:var(--ink); }
+html .bottom-nav button.selected,html[data-theme=dark] .bottom-nav button.selected { color:var(--blue); }
+html[data-theme=dark] .appearance-options>button.chosen { color:var(--blue); }
+html[data-theme=dark] .filter-row .chosen { color:#142d48; }
+html[data-theme=dark] .status-result>img { filter:var(--icon-slate); }
+html[data-theme=dark] .status-result.warn>img { filter:var(--icon-sun); }
+
+/* Account authentication and vehicle authorization are independent results. */
+html .account-vehicle-status { margin:20px 0; padding:24px; border-radius:26px; background:var(--surface); border:0; box-shadow:none; }
+html .account-vehicle-status h2 { margin:0 0 12px; font-size:20px; font-weight:550; }
+html .account-vehicle-status>p { color:var(--muted); line-height:1.7; font-size:14px; overflow-wrap:anywhere; }
+html .account-vehicle-status .quiet { font-size:12px; margin:12px 0 20px; text-align:left; }
+/* Returned account data uses the same cards in both vehicle and service views. */
+.extra-data-section{margin-top:26px}.extra-data-section .section-heading>span{font-size:12px;color:var(--muted,#788395)}
+.extra-data-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.extra-data-card{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;padding:16px 12px}.extra-data-card>img:first-child{width:25px;height:25px;padding:7px;box-sizing:content-box;border-radius:13px;background:rgba(65,108,240,.09)}.extra-data-card>img:last-child{width:14px;height:14px;opacity:.45;margin-left:auto}.extra-data-copy{display:grid;gap:6px;min-width:0}.extra-data-copy b{font-size:13px;font-weight:600}.extra-data-copy small{font-size:11px;line-height:1.5;color:var(--muted,#788395);overflow-wrap:anywhere}
+.extra-read-time{font-size:12px;color:var(--muted,#788395);line-height:1.6}.extra-record-list{margin:12px 0}.extra-record-row{padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start;gap:16px;border-bottom:1px solid rgba(120,135,155,.15);font-size:13px;line-height:1.65}.extra-record-row>span{color:var(--muted,#788395);overflow-wrap:anywhere}.extra-record-row>b{font-weight:550;text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}.home-extra-readings{padding:20px;margin:14px 0}.home-extra-readings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.home-extra-reading{display:grid;grid-template-columns:22px minmax(0,1fr);gap:7px 10px;text-align:left;border:0;border-radius:16px;background:rgba(65,108,240,.045);color:inherit;padding:14px;min-width:0}.home-extra-reading>img{width:22px;height:22px;grid-row:span 2}.home-extra-reading>span{font-size:12px;color:var(--muted,#788395)}.home-extra-reading>b{font-size:20px;letter-spacing:-.5px;overflow-wrap:anywhere}.home-extra-reading>small{grid-column:1/-1;font-size:10px;color:var(--muted,#788395);line-height:1.5}
+@media(max-width:350px){.extra-data-card{gap:6px;padding:13px 9px}.extra-data-card>img:first-child{width:19px;height:19px;padding:5px}.extra-data-card>img:last-child{display:none}.extra-data-copy b{font-size:12px}.home-extra-reading{padding:11px}}
