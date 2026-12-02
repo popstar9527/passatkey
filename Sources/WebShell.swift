@@ -24,7 +24,14 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
               let id = body["id"] as? String,
               let action = body["action"] as? String else { return }
         let params = body["params"] as? [String: Any] ?? [:]
-        Task { await run(id: id, action: action, params: params) }
+        // 壳活到这一步就算启动成功，把防卡死的标记清掉
+        if UserDefaults.standard.bool(forKey: "svw.passatkey.shellBoot") {
+            UserDefaults.standard.set(false, forKey: "svw.passatkey.shellBoot")
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            await self.run(id: id, action: action, params: params)
+        }
     }
 
     private func send(_ payload: [String: Any]) {
@@ -364,13 +371,15 @@ struct WebShellView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-        config.preferences.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
+        // 走自定义 scheme 读本地资源。不用 file://，也就碰不到那几个
+        // allowFileAccessFromFileURLs 的私有 KVC key —— 那个写错会直接抛异常闪退。
+        if let dir = Self.resourceDir {
+            config.setURLSchemeHandler(ShellSchemeHandler(root: dir), forURLScheme: Self.scheme)
+        }
         config.userContentController.add(context.coordinator, name: "passat")
         config.userContentController.addUserScript(WKUserScript(source: Self.inject,
                                                                injectionTime: .atDocumentStart,
                                                                forMainFrameOnly: true))
-        config.mediaTypesRequiringUserActionForPlayback = []
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = false
@@ -379,20 +388,34 @@ struct WebShellView: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = false
         context.coordinator.web = web
 
-        if let url = Self.entry {
-            web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        if let url = URL(string: "\(Self.scheme)://shell/index.html") {
+            web.load(URLRequest(url: url))
         }
         return web
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    static var entry: URL? {
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: ShellCoordinator) {
+        // handler 必须先摘掉，否则 webview 还活着而 coordinator 释放后会直接崩。
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "passat")
+        uiView.configuration.userContentController.removeAllUserScripts()
+        uiView.stopLoading()
+    }
+
+    static let scheme = "passatweb"
+
+    static var resourceDir: URL? {
         if let u = Bundle.main.url(forResource: "index", withExtension: "html",
-                                   subdirectory: "WebShell") { return u }
+                                   subdirectory: "WebShell") {
+            return u.deletingLastPathComponent()
+        }
         if let base = Bundle.main.resourceURL {
-            let u = base.appendingPathComponent("WebShell/index.html")
-            if FileManager.default.fileExists(atPath: u.path) { return u }
+            let dir = base.appendingPathComponent("WebShell")
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDir), isDir.boolValue {
+                return dir
+            }
         }
         return nil
     }
@@ -410,16 +433,82 @@ struct WebShellView: UIViewRepresentable {
     """
 }
 
+/// 用 `passatweb://shell/xxx` 读包里的 WebShell 目录。
+final class ShellSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let root: URL
+
+    init(root: URL) {
+        self.root = root
+    }
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        var path = url.path
+        if path.isEmpty || path == "/" { path = "/index.html" }
+        let file = root.appendingPathComponent(String(path.dropFirst()))
+
+        guard let data = try? Data(contentsOf: file) else {
+            let empty = Data()
+            let response = URLResponse(url: url, mimeType: "text/plain",
+                                       expectedContentLength: 0, textEncodingName: "utf-8")
+            task.didReceive(response)
+            task.didReceive(empty)
+            task.didFinish()
+            return
+        }
+        let mime = Self.mimeType(for: file.pathExtension)
+        let text = mime.hasPrefix("text/") || mime.contains("json") || mime.contains("javascript")
+        let response = URLResponse(url: url, mimeType: mime,
+                                   expectedContentLength: data.count,
+                                   textEncodingName: text ? "utf-8" : nil)
+        task.didReceive(response)
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+
+    static func mimeType(for ext: String) -> String {
+        switch ext.lowercased() {
+        case "html", "htm": return "text/html"
+        case "css": return "text/css"
+        case "js", "mjs": return "text/javascript"
+        case "json": return "application/json"
+        case "svg": return "image/svg+xml"
+        case "png": return "image/png"
+        case "webp": return "image/webp"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "gif": return "image/gif"
+        case "ttf": return "font/ttf"
+        case "woff2": return "font/woff2"
+        case "txt": return "text/plain"
+        default: return "application/octet-stream"
+        }
+    }
+}
+
 /// 壳本身：整屏交给它，右下角留一个很小的小圆点切回原生界面。
 struct WebShellScreen: View {
     let store: NokeyStore
     @AppStorage("svw.passatkey.shell") private var useShell = true
     @State private var confirmNative = false
+    @State private var slowHint = false
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             WebShellView(store: store)
                 .ignoresSafeArea()
+            if slowHint {
+                Text("界面还没加载出来？点右下角齿轮切回原生")
+                    .font(.system(size: 11))
+                    .foregroundColor(.white.opacity(0.75))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.black.opacity(0.5)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 96)
+                    .allowsHitTesting(false)
+            }
             Button {
                 confirmNative = true
             } label: {
@@ -435,6 +524,9 @@ struct WebShellScreen: View {
                 Button("切回原生") { useShell = false }
                 Button("继续用这个界面", role: .cancel) {}
             }
+        }
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { slowHint = true }
         }
     }
 }
