@@ -77,6 +77,12 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
             switch action {
             case "state":
                 reply(id, ok: true, data: await statePayload())
+                // 顺手探一次活：服务端说失效就把「重新验证账号」的表单直接摆出来，
+                // 不然界面会一直装作已登录，用户点控车才发现发不出去。
+                let probe = await credential()
+                if probe.isReady && !(probe.needsRelogin ?? false) {
+                    Task { await self.probeAuth() }
+                }
 
             case "sms":
                 let mobile = (params["mobile"] as? String ?? "").trimmingCharacters(in: .whitespaces)
@@ -112,13 +118,26 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
                 guard cred.isReady else {
                     return reply(id, ok: false, code: "NO_ACCOUNT", message: "还没有登录账号")
                 }
+                guard cred.canControl else {
+                    await markRelogin()
+                    return reply(id, ok: false, code: "REAUTH",
+                                 message: "登录已失效，到「我的」重新验证一次账号",
+                                 data: await statePayload())
+                }
                 progress(id, "preflight", "正在读取车况")
                 let state = try await NokeyClient.shared.vehicleState(cred)
                 guard state.ok else {
                     let code = String(state.code)
+                    if NokeyClient.isAuthExpired(code: state.code, message: state.message) {
+                        await markRelogin()
+                        return reply(id, ok: false, code: code,
+                                     message: "登录已失效，到「我的」重新验证一次账号就能继续控车",
+                                     data: await statePayload())
+                    }
                     return reply(id, ok: false, code: code,
                                  message: state.message.isEmpty ? "车况没读回来" : state.message)
                 }
+                if cred.needsRelogin == true { await markRelogin(off: true) }
                 var payload = await statePayload()
                 payload["snapshot"] = snapshotPayload(reply: state)
                 reply(id, ok: true, message: "车况已更新", data: payload)
@@ -171,6 +190,31 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
         (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
 
+    /// 服务端说凭据失效了：记住这件事，并把重新登录的入口送到界面上。
+    private func markRelogin(off: Bool = false) async {
+        await update { $0.needsRelogin = !off }
+    }
+
+    /// 静默探活：登录态下请求一次车况，只为确认这组凭据还能不能用。
+    private func probeAuth() async {
+        let cred = await credential()
+        guard cred.isReady else { return }
+        guard let reply = try? await NokeyClient.shared.vehicleState(cred) else { return }
+        var changed = false
+        if NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
+            if cred.needsRelogin != true {
+                await markRelogin()
+                changed = true
+            }
+        } else if reply.ok, cred.needsRelogin == true {
+            await markRelogin(off: true)
+            changed = true
+        }
+        if changed {
+            send(["id": "probe", "ok": true, "data": await statePayload()])
+        }
+    }
+
     // MARK: - 车控
 
     private func handleCommand(id: String, params: [String: Any]) async throws {
@@ -178,6 +222,12 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
         let cred = await credential()
         guard cred.isReady else {
             return reply(id, ok: false, code: "NO_ACCOUNT", message: "还没有登录账号")
+        }
+        guard cred.canControl else {
+            await markRelogin()
+            return reply(id, ok: false, code: "REAUTH",
+                         message: "登录已失效，到「我的」重新验证一次账号",
+                         data: await statePayload())
         }
         let action: CarAction
         switch name {
@@ -194,8 +244,14 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
         let result = try await NokeyClient.shared.remoteCmd(cred, action: action)
         let claim = action == .lock ? "上锁" : "解锁"
         if result.ok {
+            if cred.needsRelogin == true { await markRelogin(off: true) }
             reply(id, ok: true, message: "\(claim)指令已送达",
                   data: [String: Any]())
+        } else if NokeyClient.isAuthExpired(code: result.code, message: result.message) {
+            await markRelogin()
+            reply(id, ok: false, code: String(result.code),
+                  message: "登录已失效，\(claim)没发出去。到「我的」重新验证一次账号",
+                  data: await statePayload())
         } else {
             reply(id, ok: false, code: String(result.code),
                   message: result.message.isEmpty ? "\(claim)没成功" : result.message)
@@ -279,10 +335,12 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
     private func statePayload() async -> [String: Any] {
         let cred = await credential()
         let ready = cred.isReady
+        let canControl = cred.canControl
         let expired: Bool = {
             guard let at = cred.expireDate else { return false }
             return at < Date()
         }()
+        _ = expired
         let phone = cred.mobile ?? ""
         let label: String
         if phone.count >= 7 {
@@ -292,9 +350,9 @@ final class ShellCoordinator: NSObject, WKScriptMessageHandler {
         }
         let auth: [String: Any] = [
             "accountLoggedIn": ready,
-            "vehicleConnected": ready,
-            "vehicleReadable": ready,
-            "requiresReauth": ready && expired,
+            "vehicleConnected": ready && canControl,
+            "vehicleReadable": ready && canControl,
+            "requiresReauth": ready && !canControl,
             "phoneLabel": String(label),
             "expiresAt": cred.tokenExpireAt,
             "pairingReady": false,

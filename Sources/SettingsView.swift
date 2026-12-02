@@ -99,10 +99,28 @@ struct SettingsView: View {
                     HStack {
                         Text("状态").font(.caption).foregroundColor(.secondary)
                         Spacer()
-                        Text(cred.isReady ? "凭据完整" : "缺字段")
+                        Text(cred.isReady ? (cred.canControl ? "凭据完整" : "登录已失效，要重登") : "缺字段")
                             .font(.caption)
-                            .foregroundColor(cred.isReady ? .green : .orange)
+                            .foregroundColor(cred.canControl ? .green : .orange)
                     }
+                    Button {
+                        // 清掉旧凭据的失效标记，回登录页重新走一遍短信验证
+                        var fresh = NokeyCredential()
+                        fresh.commands = cred.commands
+                        fresh.baseURL = cred.baseURL
+                        fresh.appId = cred.appId
+                        fresh.deviceId = cred.deviceId
+                        fresh.sn = cred.sn
+                        fresh.vehicleName = cred.vehicleName
+                        fresh.vehicleModelName = cred.vehicleModelName
+                        nokey.credential = fresh
+                        presentationMode.wrappedValue.dismiss()
+                    } label: {
+                        Text(cred.isReady ? "退出账号，重新登录" : "还没登录过")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundColor(.orange)
+                    }
+                    .disabled(!cred.isReady)
                 }
 
                 Section(header: Text("指令编码（\(knownCount)/\(CarAction.allCases.count) 条已填）"),

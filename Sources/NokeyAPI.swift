@@ -27,6 +27,8 @@ struct NokeyCredential: Codable, Equatable {
     var osVersion: String = "27.2"
     /// 登录用的手机号，只用来显示，不参与签名
     var mobile: String?
+    /// 服务端回过「登陆已失效」就置 true，用来把重新登录的入口露出来
+    var needsRelogin: Bool?
     /// 这个账号名下的全部车（可选，旧数据没有这段照样能解出来）
     var vehicles: [VehicleSummary]?
     /// 服务端返回的指令能力原文，用来补全 commandValue
@@ -40,6 +42,13 @@ struct NokeyCredential: Codable, Equatable {
     var isReady: Bool {
         !baseURL.isEmpty && !appId.isEmpty && !signKey.isEmpty
             && !accessToken.isEmpty && !ticket.isEmpty && !userId.isEmpty
+    }
+
+    /// 能不能真的发指令：字段齐，而且没被服务端判过失效。
+    /// `isReady` 只看字段非空，凭据过期了它也是 true，这就是之前
+    /// 「界面装作已登录、控车全失败、又找不到登录按钮」的原因。
+    var canControl: Bool {
+        isReady && !(needsRelogin ?? false)
     }
 
     var expireDate: Date? {
@@ -267,6 +276,13 @@ final class NokeyClient {
         return table[s] ?? ""
     }
 
+    /// 服务端判失效的那几种回包，统一认出来。
+    static func isAuthExpired(code: Int, message: String) -> Bool {
+        if code == 10002030 || code == 10002031 { return true }
+        return message.contains("登陆已失效") || message.contains("登录已失效")
+            || message.contains("重新登录") || message.contains("token")
+    }
+
     func remoteCmd(_ cred: NokeyCredential, action: CarAction) async throws -> NokeyReply {
         let value = cred.commands[action.rawValue] ?? ""
         guard !value.isEmpty else {
@@ -314,6 +330,7 @@ final class NokeyClient {
         fresh.mosUserId = session.userId
         fresh.mosRefreshToken = session.refreshToken
         fresh.mobile = mobile
+        fresh.needsRelogin = false
         // 保留用户已经填过的指令编码
         if let existing = UserDefaults.standard.data(forKey: "svw.passatkey.nokey.v2"),
            let old = try? JSONDecoder().decode(NokeyCredential.self, from: existing),

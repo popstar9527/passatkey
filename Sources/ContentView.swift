@@ -93,7 +93,7 @@ struct RootView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(.orange)
-            .disabled(signing || sign?.signed == true || !nokey.credential.isReady)
+            .disabled(signing || sign?.signed == true || !nokey.credential.canControl)
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
@@ -194,7 +194,7 @@ struct RootView: View {
 
                 if !compact { hero }
 
-                if !nokey.credential.isReady {
+                if !nokey.credential.canControl {
                     loginBanner
                 }
 
@@ -303,11 +303,15 @@ struct RootView: View {
                 Image(systemName: "person.crop.circle.badge.exclamationmark")
                     .foregroundColor(.orange)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("还没登录").font(.subheadline).bold()
-                    Text("手机号 + 短信验证码，登录后就能控车").font(.caption2).foregroundColor(.secondary)
+                    Text(nokey.credential.isReady ? "登录已失效" : "还没登录")
+                        .font(.subheadline).bold()
+                    Text(nokey.credential.isReady
+                         ? "服务端说这组凭据不能用了，重新验证一次就能继续控车"
+                         : "手机号 + 短信验证码，登录后就能控车")
+                        .font(.caption2).foregroundColor(.secondary)
                 }
                 Spacer()
-                Text("去登录").font(.footnote).bold()
+                Text(nokey.credential.isReady ? "重新登录" : "去登录").font(.footnote).bold()
             }
             .padding(14)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -543,8 +547,14 @@ struct RootView: View {
             return
         }
         guard busy == nil else { return }
-        if !cred.isReady {
-            push(ApiResult(title: action.title, status: 999, body: "还没登录，先用手机号登录一次"))
+        if !cred.canControl {
+            if cred.isReady {
+                nokey.credential.needsRelogin = true
+                push(ApiResult(title: action.title, status: 10002030,
+                               body: "登录已失效，这组凭据不能用了。点上面的横幅重新验证一次账号"))
+            } else {
+                push(ApiResult(title: action.title, status: 999, body: "还没登录，先用手机号登录一次"))
+            }
             showLogin = true
             return
         }
@@ -584,7 +594,7 @@ struct RootView: View {
 
     private func refreshState() {
         guard busy == nil else { return }
-        guard nokey.credential.isReady, !nokey.credential.sn.isEmpty else { return }
+        guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
         busy = .status
         let cred = nokey.credential
         Task {
@@ -594,6 +604,9 @@ struct RootView: View {
                     busy = nil
                     online = reply.onlineStatus
                     lastTalk = Date()
+                    if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
+                        nokey.credential.needsRelogin = true
+                    }
                 }
                 push(ApiResult(title: "查车况",
                                status: reply.code,
