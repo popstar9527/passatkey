@@ -61,6 +61,7 @@ final class CarSceneController {
     private var glassClosedY: [DoorSlot: Float] = [:]
     private var trunkPivot: SCNNode?
     private var trunkAngle: Float = 1.15
+    private var hoodPivot: SCNNode?
     private var paintMats: [SCNMaterial] = []
     private var floorNode: SCNFloor?
     private var floorMat: SCNMaterial?
@@ -298,6 +299,10 @@ final class CarSceneController {
     // MARK: 真车网格
 
     private func buildBuiltin() {
+        if let orbit = OrbitLoader.load() {
+            buildOrbit(orbit)
+            return
+        }
         guard let asset = PassatAssetLoader.load() else {
             buildFallbackBody()
             return
@@ -357,6 +362,41 @@ final class CarSceneController {
         // 其余（车身、引擎盖、车内、轮毂……）直接挂在车根节点
         for (name, node) in nodes {
             if node.parent == nil { carRoot.addChildNode(node) }
+        }
+    }
+
+    /// 带关节的第三方车模：节点层级原样保留，四门 / 引擎盖 / 尾门各绕自己的铰链转
+    private func buildOrbit(_ asset: OrbitLoader.Asset) {
+        let holder = SCNNode()
+        holder.addChildNode(asset.root)
+        holder.position = SCNVector3(0, 0.012, 0)
+        carRoot.addChildNode(holder)
+
+        let map: [(DoorSlot, String, Float)] = [
+            (.frontLeft, "frontLeft", -1.05),
+            (.frontRight, "frontRight", 1.05),
+            (.rearLeft, "rearLeft", -1.05),
+            (.rearRight, "rearRight", 1.05)
+        ]
+        for (slot, name, angle) in map {
+            if let joint = asset.joints[name] {
+                doorPivots[slot] = joint
+                doorAngles[slot] = angle
+            }
+        }
+        if let gate = asset.joints["tailgate"] {
+            trunkPivot = gate
+            trunkAngle = 1.15
+        }
+        hoodPivot = asset.joints["hood"]
+
+        // 车漆：这台模型的 carpaint 材质是单独一层，换漆时只动它
+        paintMats.append(contentsOf: asset.paint)
+        for mat in asset.paint {
+            mat.diffuse.contents = currentPaint
+            mat.metalness.contents = 0.85
+            mat.roughness.contents = 0.22
+            mat.clearCoat.contents = 1.0
         }
     }
 
