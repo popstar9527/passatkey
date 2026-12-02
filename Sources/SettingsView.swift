@@ -3,64 +3,58 @@ import UIKit
 
 struct SettingsView: View {
     @ObservedObject var store: ConfigStore
+    @ObservedObject var nokey: NokeyStore
     @Environment(\.presentationMode) private var presentationMode
     @State private var draft = EndpointConfig()
+    @State private var cred = NokeyCredential()
     @State private var copied: String?
     private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
+
+    private var knownCount: Int { cred.commands.filter { !$0.value.isEmpty }.count }
 
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("控车方式"),
-                        footer: Text("官方 App 把签名放在安全芯片里，第三方拿不到，所以这里不去复刻它的网络请求，而是调用它开放给系统的动作。每个动作要先在「快捷指令」里建成一条快捷指令，命名规则是 前缀 + 动作名。")) {
-                    TextField("快捷指令前缀，例如 PK", text: $draft.shortcutPrefix)
-                        .autocapitalization(.none)
-                        .disableAutocorrection(true)
+                Section(header: Text("钥匙服务器"),
+                        footer: Text("签名在本地用 HMAC-SHA256 算，密钥就是当年的 signKey。这一组凭据过期后会失效，届时重新导出一次官方 App 的备份、替换下面四个值即可。")) {
                     HStack {
-                        Text("前缀生效后的解锁指令名").font(.caption).foregroundColor(.secondary)
+                        Text("车号").font(.caption).foregroundColor(.secondary)
+                        TextField("sn", text: $cred.sn)
+                            .font(.system(.footnote, design: .monospaced))
+                            .autocapitalization(.allCharacters)
+                            .disableAutocorrection(true)
+                    }
+                    labeledField("signKey", text: $cred.signKey)
+                    labeledField("accessToken", text: $cred.accessToken)
+                    labeledField("ticket", text: $cred.ticket)
+                    labeledField("userId", text: $cred.userId)
+                    labeledField("deviceId", text: $cred.deviceId)
+                    HStack {
+                        Text("状态").font(.caption).foregroundColor(.secondary)
                         Spacer()
-                        Text(ShortcutBridge.name(prefix: draft.shortcutPrefix, action: .unlock))
-                            .font(.system(.caption, design: .monospaced))
+                        Text(cred.isReady ? "凭据完整" : "缺字段")
+                            .font(.caption)
+                            .foregroundColor(cred.isReady ? .green : .orange)
                     }
                 }
 
-                Section(header: Text("需要的快捷指令（\(CarAction.allCases.count) 条）"),
-                        footer: Text("建法：快捷指令 App → 新建 → 添加操作 → 搜索动作名（带大众图标那条）→ 顶部长按重命名成下表的名字。做完一条就能立刻在首页用。")) {
+                Section(header: Text("指令编码（\(knownCount)/\(CarAction.allCases.count) 条已填）"),
+                        footer: Text("服务端只认 commandValue，commandName 只是个标签。已实测：解锁 AQEB、上锁 AQEA。其余动作需要在官方 App 里点一次、抓一次请求，把抓到的 commandValue 填进来。")) {
                     ForEach(CarAction.allCases) { action in
                         HStack(spacing: 10) {
                             Image(systemName: action.symbol).font(.caption)
                                 .foregroundColor(.secondary)
                                 .frame(width: 20)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(ShortcutBridge.name(prefix: draft.shortcutPrefix, action: action))
-                                    .font(.system(.footnote, design: .monospaced))
-                                Text("官方动作：\(action.officialTitle)")
-                                    .font(.caption2).foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            Button {
-                                UIPasteboard.general.string = ShortcutBridge.name(prefix: draft.shortcutPrefix, action: action)
-                                copied = action.rawValue
-                            } label: {
-                                Image(systemName: copied == action.rawValue ? "checkmark" : "doc.on.doc")
-                                    .font(.caption)
-                            }
-                            .buttonStyle(.plain)
+                            Text(action.title).font(.footnote).frame(width: 84, alignment: .leading)
+                            TextField("未填", text: Binding(
+                                get: { cred.commands[action.rawValue] ?? "" },
+                                set: { cred.commands[action.rawValue] = $0 }
+                            ))
+                            .font(.system(.footnote, design: .monospaced))
+                            .multilineTextAlignment(.trailing)
+                            .autocapitalization(.allCharacters)
+                            .disableAutocorrection(true)
                         }
-                        .padding(.vertical, 2)
-                    }
-                }
-
-                Section(header: Text("批量导入"),
-                        footer: Text("想省事的话，把这一整段复制到「备忘录」或发到电脑，我这边也可以按这个命名帮你生成可导入的快捷指令文件。")) {
-                    Button {
-                        let text = CarAction.allCases
-                            .map { "\(ShortcutBridge.name(prefix: draft.shortcutPrefix, action: $0))  ← \($0.officialTitle)" }
-                            .joined(separator: "\n")
-                        UIPasteboard.general.string = text
-                        copied = "all"
-                    } label: {
-                        Label(copied == "all" ? "已复制全部名称" : "复制全部名称", systemImage: "list.bullet.clipboard")
                     }
                 }
 
@@ -89,10 +83,12 @@ struct SettingsView: View {
                 Section {
                     Button("保存") {
                         store.config = draft
+                        nokey.credential = cred
                         presentationMode.wrappedValue.dismiss()
                     }
                     Button("从当前配置重新载入") {
                         draft = store.config
+                        cred = nokey.credential
                     }
                 }
             }
@@ -103,8 +99,22 @@ struct SettingsView: View {
                     Button("关闭") { presentationMode.wrappedValue.dismiss() }
                 }
             }
-            .onAppear { draft = store.config }
+            .onAppear {
+                draft = store.config
+                cred = nokey.credential
+            }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private func labeledField(_ title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption).foregroundColor(.secondary)
+            TextField(title, text: text)
+                .font(.system(.footnote, design: .monospaced))
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+        }
+        .padding(.vertical, 2)
     }
 }

@@ -4,11 +4,15 @@ import UIKit
 
 struct RootView: View {
     @StateObject private var store = ConfigStore()
+    @StateObject private var nokey = NokeyStore()
     @StateObject private var locator = LocationService()
     @State private var showSettings = false
     @State private var log: [ApiResult] = []
     @State private var status = VehicleStatus.empty
     @State private var expandedActions = false
+    @State private var busy: CarAction?
+    @State private var online: Int?
+    @State private var lastTalk: Date?
 
     private var rangeText: String {
         guard let km = status.rangeKm else { return "—" }
@@ -22,9 +26,16 @@ struct RootView: View {
         return String(format: "%.1f km", meters / 1000)
     }
 
-    private var coordinateText: String {
-        guard let car = status.coordinate else { return "车位坐标来自快捷指令「查看车辆状态」，在官方 App 里执行" }
-        return String(format: "%.5f, %.5f", car.latitude, car.longitude)
+    private var onlineText: String {
+        guard let online else { return "未知" }
+        return online == 1 ? "在线" : "休眠"
+    }
+
+    private var lastTalkText: String {
+        guard let lastTalk else { return "还没连过钥匙服务器" }
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return "上次通信 " + f.string(from: lastTalk)
     }
 
     private var primaryActions: [CarAction] {
@@ -51,7 +62,7 @@ struct RootView: View {
                     primaryGrid
                     secondaryGrid
                     locationCard
-                    bridgeNote
+                    linkCard
                     logView
                 }
                 .padding(.horizontal, 20)
@@ -67,7 +78,7 @@ struct RootView: View {
                 }
             }
             .sheet(isPresented: $showSettings) {
-                SettingsView(store: store)
+                SettingsView(store: store, nokey: nokey)
             }
         }
         .navigationViewStyle(.stack)
@@ -76,13 +87,13 @@ struct RootView: View {
 
     private var metricRow: some View {
         HStack(spacing: 12) {
-            infoTile(title: "剩余续航",
-                     value: rangeText,
-                     note: "由「查看车辆状态」写入",
-                     symbol: "bolt.car.fill")
+            infoTile(title: "车辆状态",
+                     value: onlineText,
+                     note: lastTalkText,
+                     symbol: online == 1 ? "wifi" : "moon.zzz.fill")
             infoTile(title: "总里程",
                      value: status.odometerKm.map { "\(Int($0.rounded())) km" } ?? "—",
-                     note: "由「查看车辆状态」写入",
+                     note: "钥匙服务器",
                      symbol: "gauge.medium")
         }
     }
@@ -144,7 +155,11 @@ struct RootView: View {
             fire(action)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: action.symbol)
+                if busy == action {
+                    ProgressView().scaleEffect(0.7)
+                } else {
+                    Image(systemName: action.symbol)
+                }
                 Text(action.title).font(.headline)
             }
             .frame(maxWidth: .infinity)
@@ -157,6 +172,7 @@ struct RootView: View {
             )
         }
         .buttonStyle(.plain)
+        .disabled(busy != nil)
     }
 
     private var locationCard: some View {
@@ -201,6 +217,11 @@ struct RootView: View {
         .cornerRadius(16)
     }
 
+    private var coordinateText: String {
+        guard let car = status.coordinate else { return "车位坐标来自「查车况」，车在休眠时取不到" }
+        return String(format: "%.5f, %.5f", car.latitude, car.longitude)
+    }
+
     private var locatorNote: String {
         switch locator.authorization {
         case .authorizedAlways, .authorizedWhenInUse: return "定位已开启"
@@ -209,20 +230,21 @@ struct RootView: View {
         }
     }
 
-    /// 首次使用说明：官方把签名放在安全芯片里，我们不逆它，改走系统动作。
-    private var bridgeNote: some View {
+    /// 直连鑰匙服务器的说明与开通状态。
+    private var linkCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "bolt.badge.checkmark.fill").foregroundColor(.green)
-                Text("控车走官方桥接").font(.subheadline).bold()
+                Image(systemName: nokey.credential.isReady ? "bolt.badge.checkmark.fill" : "bolt.slash.fill")
+                    .foregroundColor(nokey.credential.isReady ? .green : .orange)
+                Text("直连钥匙服务器").font(.subheadline).bold()
                 Spacer()
-                Button("查看清单") { showSettings = true }
+                Button("凭据") { showSettings = true }
                     .font(.caption)
             }
-            Text("按钮会调用官方 App 在「快捷指令」里开放的动作（解锁、上锁、闪灯、寻车、车窗、空调、尾门、引擎）。执行时 iOS 会短暂跳到快捷指令，完成后自动回到这里。")
+            Text("按钮直接调用上汽大众的远程车控接口，签名在手机本地算，不再经过官方 App，也不用建快捷指令。")
                 .font(.caption)
                 .foregroundColor(.secondary)
-            Text("当前前缀：\(prefixDisplay)　例如解锁需存在快捷指令「\(ShortcutBridge.name(prefix: store.config.shortcutPrefix, action: .unlock))」")
+            Text("车号 \(nokey.credential.sn)　指令 \(nokey.credential.commands.count)/\(CarAction.allCases.count) 条已配")
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .textSelection(.enabled)
@@ -231,11 +253,6 @@ struct RootView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground))
         .cornerRadius(16)
-    }
-
-    private var prefixDisplay: String {
-        let p = store.config.shortcutPrefix.trimmingCharacters(in: .whitespacesAndNewlines)
-        return p.isEmpty ? "（无前缀）" : p
     }
 
     private var logView: some View {
@@ -249,7 +266,7 @@ struct RootView: View {
             }
 
             if log.isEmpty {
-                Text("按下任意按钮，这里会记录调用了哪条快捷指令。")
+                Text("按下按钮，这里会记录服务器返回的结果。")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -278,26 +295,76 @@ struct RootView: View {
         if let url { UIApplication.shared.open(url) }
     }
 
-    private func fire(_ action: CarAction) {
-        let shortcutName = ShortcutBridge.name(prefix: store.config.shortcutPrefix, action: action)
-        let opened = ShortcutBridge.run(prefix: store.config.shortcutPrefix, action: action)
-
-        // 乐观更新模型姿态：官方动作执行成功与否我们看不到，
-        // 这里只做视觉反馈，真实状态仍以官方 App 为准。
-        switch action {
-        case .unlock:      status.locked = false
-        case .lock:        status.locked = true
-        case .windowOpen:  status.windows = WindowState(frontLeft: true, frontRight: true,
-                                                        rearLeft: true, rearRight: true)
-        case .windowClose: status.windows = .closed
-        case .trunkOpen:   status.doors.trunk = true
-        case .trunkClose:  status.doors.trunk = false
-        default: break
+    private func push(_ item: ApiResult) {
+        DispatchQueue.main.async {
+            log.insert(item, at: 0)
+            if log.count > 20 { log.removeLast(log.count - 20) }
         }
+    }
 
-        let item = opened
-            ? ApiResult(title: shortcutName, status: 0, body: "已跳转快捷指令执行（\(action.officialTitle)）")
-            : ApiResult(title: shortcutName, status: -1, body: "无法生成跳转链接，请检查前缀设置")
-        log.insert(item, at: 0)
+    private func fire(_ action: CarAction) {
+        let cred = nokey.credential
+        if action == .status {
+            refreshState()
+            return
+        }
+        guard busy == nil else { return }
+        if (cred.commands[action.rawValue] ?? "").isEmpty {
+            push(ApiResult(title: action.title,
+                           status: 999,
+                           body: "这条指令的编码还没确认，等抓到官方 App 的一次请求后填进设置。"))
+            return
+        }
+        busy = action
+
+        Task {
+            do {
+                let reply = try await NokeyClient.shared.remoteCmd(cred, action: action)
+                await MainActor.run {
+                    busy = nil
+                    lastTalk = Date()
+                    switch action {
+                    case .unlock: status.locked = false
+                    case .lock: status.locked = true
+                    case .windowOpen: status.windows = WindowState(frontLeft: true, frontRight: true,
+                                                                   rearLeft: true, rearRight: true)
+                    case .windowClose: status.windows = .closed
+                    case .trunkOpen: status.doors.trunk = true
+                    case .trunkClose: status.doors.trunk = false
+                    default: break
+                    }
+                }
+                push(ApiResult(title: action.title,
+                               status: reply.code,
+                               body: reply.ok ? "服务器已受理（\(reply.message)）" : "\(reply.code) · \(reply.message)"))
+            } catch {
+                await MainActor.run { busy = nil }
+                push(ApiResult(title: action.title, status: 998, body: error.localizedDescription))
+            }
+        }
+    }
+
+    private func refreshState() {
+        guard busy == nil else { return }
+        busy = .status
+        let cred = nokey.credential
+        Task {
+            do {
+                let reply = try await NokeyClient.shared.vehicleState(cred)
+                await MainActor.run {
+                    busy = nil
+                    online = reply.onlineStatus
+                    lastTalk = Date()
+                }
+                push(ApiResult(title: "查车况",
+                               status: reply.code,
+                               body: reply.ok
+                                   ? "在线状态 \(reply.onlineStatus ?? -1)，车窗/门锁数据解析待接入"
+                                   : "\(reply.code) · \(reply.message)"))
+            } catch {
+                await MainActor.run { busy = nil }
+                push(ApiResult(title: "查车况", status: 998, body: error.localizedDescription))
+            }
+        }
     }
 }
