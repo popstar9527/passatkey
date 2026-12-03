@@ -36,21 +36,28 @@ struct NokeyCredential: Codable, Equatable {
 
     /// 动作 → commandValue。服务端只认 commandValue，commandName 只是标签
     ///（实测填任意 commandName 都能过，功能完全由 commandValue 决定）。
-    /// 码结构 = 3 字节 [功能域][0x01][值 0x00/0x01]，有效域共 13 个，
-    /// 已由服务端白名单穷举确认：0x01/02/03/04/05/06/07/08/0a/0b/0d/0e/0f。
-    /// 0x01 实测 = 中控锁；其余按常见功能顺序推定，待实车标定后可改。
+    /// 码结构 = 3 字节 [功能域][0x01][值 0x00/0x01]，有效功能域共 13 个。
+    /// 以下是 2026-12-03 在车旁逐条实测的结果，域与功能的对应已经定死：
+    /// 0x01 中控锁、0x02 车窗、0x03 车窗（第二组）、0x04 寻车、0x05 空调、
+    /// 0x06 尾门、0x07 快速制冷制热、0x08 引擎；
+    /// 0x0a / 0x0b / 0x0d / 0x0e / 0x0f 还没对上功能（0x0b 实测无反应）。
     var commands: [String: String] = [
-        "lock": "AQEA", "unlock": "AQEB",              // 0x01 中控锁（已实测）
-        "windowClose": "AgEA", "windowOpen": "AgEB",     // 0x02 车窗
-        "trunkClose": "AwEA", "trunkOpen": "AwEB",       // 0x03 尾门
-        "engineOff": "BAEA", "engineOn": "BAEB",         // 0x04 引擎
+        "lock": "AQEA", "unlock": "AQEB",                // 0x01 中控锁（实测）
+        "windowClose": "AgEA", "windowOpen": "AgEB",     // 0x02 车窗（实测）
+        "find": "BAEB", "findOff": "BAEA",               // 0x04 寻车（实测）
         "climateOff": "BQEA", "climateOn": "BQEB",       // 0x05 空调
-        "flash": "BgEB",                                 // 0x06 闪灯
-        "find": "BwEB",                                  // 0x07 寻车
-        "seatHeatOff": "CAEA", "seatHeatOn": "CAEB",     // 0x08 座椅加热
-        "wheelHeatOff": "CgEA", "wheelHeatOn": "CgEB",   // 0x0a 方向盘加热
-        "quickClimateOff": "CwEA", "quickClimateOn": "CwEB"  // 0x0b 快速制冷制热
+        "trunkClose": "BgEA", "trunkOpen": "BgEB",       // 0x06 尾门（实测）
+        "quickClimateOff": "BwEA", "quickClimateOn": "BwEB",  // 0x07 快速制冷制热（实测）
+        "engineOff": "CAEA", "engineOn": "CAEB",         // 0x08 引擎（实测）
+        "flash": "",                                     // 未对上（可能在 0x0a/0x0d/0x0e/0x0f）
+        "seatHeatOff": "", "seatHeatOn": "",             // 未对上
+        "wheelHeatOff": "", "wheelHeatOn": ""            // 未对上
     ]
+
+    /// 码表版本。实车标定后改一版就把号加一，
+    /// 老数据（nil 或更小）在 NokeyStore.filled 里整体换成新表，
+    /// 免得已经登录过的用户一直用着上一版猜错的映射。
+    var commandsRevision: Int?
 
     var isReady: Bool {
         !baseURL.isEmpty && !appId.isEmpty && !signKey.isEmpty
@@ -102,15 +109,16 @@ final class NokeyStore: ObservableObject {
         save()
     }
 
-    /// 老版本只存了两条码（解锁/上锁），升级后要把新补的码灌进去，
-    /// 否则已经登录过的用户永远看不到剩下的指令。
-    /// 判据是「没有 trunkOpen 这一项」，说明还是旧结构；用户自己改过的值一律不动。
+    /// 老版本存的码表不对（早先按功能顺序推的），升级后整表换成实车标定过的版本。
+    /// 判据是 commandsRevision，填了新版号就不再动，用户自己改的值也不会被冲掉。
+    static let currentCommandsRevision = 2
+
     static func filled(_ c: NokeyCredential) -> NokeyCredential {
-        guard c.commands["trunkOpen"] == nil else { return c }
+        guard (c.commandsRevision ?? 1) < Self.currentCommandsRevision else { return c }
         var out = c
-        for (k, v) in NokeyCredential().commands where (out.commands[k] ?? "").isEmpty {
-            out.commands[k] = v
-        }
+        let fresh = NokeyCredential()
+        out.commands = fresh.commands
+        out.commandsRevision = Self.currentCommandsRevision
         return out
     }
 
@@ -379,12 +387,14 @@ final class NokeyClient {
         fresh.mosRefreshToken = session.refreshToken
         fresh.mobile = mobile
         fresh.needsRelogin = false
-        // 保留用户已经填过的指令编码
+        // 保留用户已经填过的指令编码（只在码表版本不落后时才保留）
         if let existing = UserDefaults.standard.data(forKey: "svw.passatkey.nokey.v2"),
            let old = try? JSONDecoder().decode(NokeyCredential.self, from: existing),
+           (old.commandsRevision ?? 1) >= Self.currentCommandsRevision,
            !old.commands.isEmpty {
             fresh.commands = old.commands
         }
+        fresh.commandsRevision = Self.currentCommandsRevision
 
         let cars = try await vehicles(fresh)
         fresh.vehicles = cars

@@ -29,8 +29,7 @@ struct RootView: View {
     @AppStorage("svw.passatkey.climateOn") private var climateOn = false
     @AppStorage("svw.passatkey.engineOn") private var engineOn = false
     @AppStorage("svw.passatkey.trunkOpen") private var trunkOpen = false
-    @AppStorage("svw.passatkey.seatHeatOn") private var seatHeatOn = false
-    @AppStorage("svw.passatkey.wheelHeatOn") private var wheelHeatOn = false
+    @AppStorage("svw.passatkey.quickClimateOn") private var quickClimateOn = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
@@ -472,8 +471,8 @@ struct RootView: View {
             HStack(spacing: 10) {
                 switchCell("车窗", isOn: status.windows.openCount > 0, symbol: "rectangle.split.3x1",
                            turnOn: .windowOpen, turnOff: .windowClose)
-                switchCell("空调", isOn: climateOn, symbol: "snowflake",
-                           turnOn: .climateOn, turnOff: .climateOff)
+                switchCell("尾门", isOn: trunkOpen, symbol: "shippingbox",
+                           turnOn: .trunkOpen, turnOff: .trunkClose)
                 switchCell("引擎", isOn: engineOn, symbol: "engine.combustion",
                            turnOn: .engineOn, turnOff: .engineOff)
             }
@@ -481,22 +480,13 @@ struct RootView: View {
             .padding(.top, 12)
 
             HStack(spacing: 10) {
-                switchCell("尾门", isOn: trunkOpen, symbol: "shippingbox",
-                           turnOn: .trunkOpen, turnOff: .trunkClose)
-                switchCell("座椅加热", isOn: seatHeatOn, symbol: "flame",
-                           turnOn: .seatHeatOn, turnOff: .seatHeatOff)
-                switchCell("方向盘", isOn: wheelHeatOn, symbol: "steeringwheel",
-                           turnOn: .wheelHeatOn, turnOff: .wheelHeatOff)
+                switchCell("空调", isOn: climateOn, symbol: "snowflake",
+                           turnOn: .climateOn, turnOff: .climateOff)
+                switchCell("快速制冷", isOn: quickClimateOn, symbol: "thermometer.snowflake",
+                           turnOn: .quickClimateOn, turnOff: .quickClimateOff)
+                actionCell(.find)
             }
             .padding(12)
-
-            HStack(spacing: 10) {
-                actionCell(.find)
-                actionCell(.flash)
-                actionCell(.quickClimateOn)
-            }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 12)
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
@@ -846,12 +836,8 @@ struct RootView: View {
                     case .engineOff: engineOn = false
                     case .trunkOpen: trunkOpen = true
                     case .trunkClose: trunkOpen = false
-                    case .seatHeatOn: seatHeatOn = true
-                    case .seatHeatOff: seatHeatOn = false
-                    case .wheelHeatOn: wheelHeatOn = true
-                    case .wheelHeatOff: wheelHeatOn = false
-                    case .quickClimateOn: climateOn = true
-                    case .quickClimateOff: climateOn = false
+                    case .quickClimateOn: quickClimateOn = true
+                    case .quickClimateOff: quickClimateOn = false
                     default: break
                     }
                 }

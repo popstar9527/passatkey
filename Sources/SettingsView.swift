@@ -151,7 +151,7 @@ struct SettingsView: View {
                 }
 
                 Section(header: Text("指令编码（\(knownCount)/\(commandCases.count) 条已填）"),
-                        footer: Text(pullNote ?? "服务端只认 commandValue，commandName 只是标签。码是 3 字节 [功能域][0x01][值]，有效功能域共 13 个，已按顺序填好；其中 0x01 实测是中控锁，其余按常见功能顺序推定，哪条对不上直接在上面对应行改两三个字母即可。")) {
+                        footer: Text(pullNote ?? "码是 3 字节 [功能域][0x01][值]。实车已标定：0x01 锁、0x02 车窗、0x04 寻车、0x05 空调、0x06 尾门、0x07 快速制冷制热、0x08 引擎。剩下 0x03（第二组车窗）、0x0a、0x0b（实测无反应）、0x0d、0x0e、0x0f 还没对上功能，闪灯/座椅加热/方向盘加热就在这几个里面，试出来填上即可。")) {
                     Button {
                         pullCommands()
                     } label: {
