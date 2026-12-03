@@ -341,7 +341,7 @@ struct BleKeyView: View {
             }
 
             Section(header: Text("钥匙数据"),
-                    footer: Text("数字钥匙由服务端下发，但这个接口还要求 pkd（钥匙包标识），只有官方 App 里真正开通过蓝牙钥匙、拿到过钥匙包之后才会有。没开通就一定报「pkd不能为空」，不是这里写错了。下一步要在官方 App 里开通蓝牙钥匙，再抓一次 key/download，看它带的 pkd 长什么样。")) {
+                    footer: Text("点一下会先从车辆详情里取 keyId（就是 pkd，不用抓包），再看服务端有没有把你的钥匙包生成出来，最后顺手记下车机的蓝牙 MAC。钥匙包没生成时下载一定失败，那不是这里写错了。")) {
                 Button {
                     pullKey()
                 } label: {
@@ -444,6 +444,7 @@ struct BleKeyView: View {
         return .secondary
     }
 
+    /// pkd 就是车辆详情里的 keyId，不用抓包。先从 detail 取出来，再带着它去要钥匙包。
     private func pullKey() {
         let cred = store.credential
         guard cred.isReady else {
@@ -453,14 +454,36 @@ struct BleKeyView: View {
         loadingKey = true
         Task {
             do {
-                let reply = try await NokeyClient.shared.send(cred, path: "/key/a/v1/key/download",
-                                                              body: ["sn": cred.sn])
-                await MainActor.run {
-                    var text = "code \(reply.code)  \(reply.message)\n\(reply.raw)"
-                    if reply.code == 21010002, reply.message.contains("pkd") {
-                        text = "还差 pkd（钥匙包标识）。这个值只在官方 App 开通蓝牙钥匙后才有，得先开通再抓一次这个接口。\n\n" + text
+                var lines: [String] = []
+                let detail = try await NokeyClient.shared.send(cred, path: "/vehicle/a/v5/detail",
+                                                               body: ["sn": cred.sn, "version": "v5"])
+                let d = (try? JSONSerialization.jsonObject(with: Data(detail.raw.utf8))) as? [String: Any]
+                let data = (d?["data"] as? [String: Any]) ?? [:]
+                let pkd = data["keyId"] as? String ?? ""
+                let keyStatus = (data["keyStatus"] as? NSNumber)?.intValue
+                let mac = data["macAddress"] as? String ?? ""
+                let hasPkg = data["keyGenerateDetail"] != nil && !(data["keyGenerateDetail"] is NSNull)
+                lines.append("钥匙包 pkd：\(pkd.isEmpty ? "详情里没有" : pkd)")
+                lines.append("钥匙状态：\(keyStatus.map { "\($0)" } ?? "未知")\(keyStatus == 1 ? "（已激活）" : "")")
+                lines.append("钥匙数据：\(hasPkg ? "服务端已生成" : "服务端还没生成")")
+                lines.append("车机蓝牙 MAC：\(mac.isEmpty ? "未下发" : mac)")
+
+                if pkd.isEmpty {
+                    lines.append("")
+                    lines.append("详情里拿不到 pkd，得先用官方 App 把钥匙包开出来。")
+                } else {
+                    let reply = try await NokeyClient.shared.send(cred, path: "/key/a/v1/key/download",
+                                                                  body: ["sn": cred.sn, "pkd": pkd])
+                    lines.append("")
+                    lines.append("下载钥匙包：code \(reply.code)  \(reply.message)")
+                    if reply.code == 11100010 {
+                        lines.append("钥匙包还没在服务端生成好（keyGenerateDetail 为空），"
+                                     + "这一步只能等官方 App 里那把钥匙真正下发。")
                     }
-                    keyRaw = text
+                    lines.append(reply.raw)
+                }
+                await MainActor.run {
+                    keyRaw = lines.joined(separator: "\n")
                     loadingKey = false
                 }
             } catch {
