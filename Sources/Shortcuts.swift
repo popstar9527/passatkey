@@ -7,8 +7,11 @@ import UIKit
 enum CarAction: String, CaseIterable, Identifiable {
     case unlock, lock, flash, find
     case windowOpen, windowClose
-    case climateOn, climateOff
+    case trunkOpen, trunkClose
+    case climateOn, climateOff, quickClimateOn, quickClimateOff
     case engineOn, engineOff
+    case seatHeatOn, seatHeatOff
+    case wheelHeatOn, wheelHeatOff
     case status
 
     var id: String { rawValue }
@@ -22,10 +25,18 @@ enum CarAction: String, CaseIterable, Identifiable {
         case .find:        return "寻车"
         case .windowOpen:  return "打开车窗"
         case .windowClose: return "关闭车窗"
+        case .trunkOpen:   return "打开尾门"
+        case .trunkClose:  return "关闭尾门"
         case .climateOn:   return "打开空调"
         case .climateOff:  return "关闭空调"
+        case .quickClimateOn:  return "空调快速制冷制热"
+        case .quickClimateOff: return "关闭快速制冷制热"
         case .engineOn:    return "打开引擎"
         case .engineOff:   return "关闭引擎"
+        case .seatHeatOn:  return "打开座椅加热"
+        case .seatHeatOff: return "关闭座椅加热"
+        case .wheelHeatOn:  return "打开方向盘加热"
+        case .wheelHeatOff: return "关闭方向盘加热"
         case .status:      return "查看车辆状态"
         }
     }
@@ -38,10 +49,18 @@ enum CarAction: String, CaseIterable, Identifiable {
         case .find:        return "location.circle.fill"
         case .windowOpen:  return "arrow.up.square.fill"
         case .windowClose: return "arrow.down.square.fill"
+        case .trunkOpen:   return "shippingbox.fill"
+        case .trunkClose:  return "shippingbox"
         case .climateOn:   return "snowflake"
         case .climateOff:  return "wind"
+        case .quickClimateOn:  return "thermometer.snowflake"
+        case .quickClimateOff: return "thermometer.medium"
         case .engineOn:    return "engine.combustion.fill"
         case .engineOff:   return "engine.combustion"
+        case .seatHeatOn:  return "flame"
+        case .seatHeatOff: return "flame"
+        case .wheelHeatOn:  return "steeringwheel"
+        case .wheelHeatOff: return "steeringwheel"
         case .status:      return "car.fill"
         }
     }
@@ -52,6 +71,9 @@ enum CarAction: String, CaseIterable, Identifiable {
         case .lock:   return "上锁"
         case .flash:  return "闪灯"
         case .find:   return "寻车"
+        case .trunkOpen:  return "开尾门"
+        case .trunkClose: return "关尾门"
+        case .quickClimateOn: return "快速制冷"
         case .status: return "查车况"
         default:      return officialTitle
         }

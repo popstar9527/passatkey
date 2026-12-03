@@ -28,6 +28,9 @@ struct RootView: View {
     @AppStorage("svw.passatkey.showHero") private var showHero = true
     @AppStorage("svw.passatkey.climateOn") private var climateOn = false
     @AppStorage("svw.passatkey.engineOn") private var engineOn = false
+    @AppStorage("svw.passatkey.trunkOpen") private var trunkOpen = false
+    @AppStorage("svw.passatkey.seatHeatOn") private var seatHeatOn = false
+    @AppStorage("svw.passatkey.wheelHeatOn") private var wheelHeatOn = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
@@ -478,11 +481,23 @@ struct RootView: View {
                 switchCell("引擎", isOn: engineOn, symbol: "engine.combustion",
                            turnOn: .engineOn, turnOff: .engineOff)
             }
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+
+            HStack(spacing: 10) {
+                switchCell("尾门", isOn: trunkOpen, symbol: "shippingbox",
+                           turnOn: .trunkOpen, turnOff: .trunkClose)
+                switchCell("座椅加热", isOn: seatHeatOn, symbol: "flame",
+                           turnOn: .seatHeatOn, turnOff: .seatHeatOff)
+                switchCell("方向盘", isOn: wheelHeatOn, symbol: "steeringwheel",
+                           turnOn: .wheelHeatOn, turnOff: .wheelHeatOff)
+            }
             .padding(12)
 
             HStack(spacing: 10) {
                 actionCell(.find)
                 actionCell(.flash)
+                actionCell(.quickClimateOn)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
@@ -547,6 +562,14 @@ struct RootView: View {
         case .climateOff:  return "关空调"
         case .engineOn:    return "启动"
         case .engineOff:   return "熄火"
+        case .trunkOpen:   return "开尾门"
+        case .trunkClose:  return "关尾门"
+        case .seatHeatOn:  return "开加热"
+        case .seatHeatOff: return "关加热"
+        case .wheelHeatOn:  return "开加热"
+        case .wheelHeatOff: return "关加热"
+        case .quickClimateOn:  return "快速制冷"
+        case .quickClimateOff: return "停快速"
         default:           return action.title
         }
     }
@@ -825,6 +848,14 @@ struct RootView: View {
                     case .climateOff: climateOn = false
                     case .engineOn: engineOn = true
                     case .engineOff: engineOn = false
+                    case .trunkOpen: trunkOpen = true
+                    case .trunkClose: trunkOpen = false
+                    case .seatHeatOn: seatHeatOn = true
+                    case .seatHeatOff: seatHeatOn = false
+                    case .wheelHeatOn: wheelHeatOn = true
+                    case .wheelHeatOff: wheelHeatOn = false
+                    case .quickClimateOn: climateOn = true
+                    case .quickClimateOff: climateOn = false
                     default: break
                     }
                 }

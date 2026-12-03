@@ -146,7 +146,7 @@ struct SettingsView: View {
                 }
 
                 Section(header: Text("指令编码（\(knownCount)/\(CarAction.allCases.count) 条已填）"),
-                        footer: Text(pullNote ?? "服务端只认 commandValue，commandName 只是个标签。登录后会自动向服务端要一次能力表，能给几条补几条；已实测解锁 AQEB、上锁 AQEA。剩下的也可以手动填。")) {
+                        footer: Text(pullNote ?? "服务端只认 commandValue，commandName 只是标签。码是 3 字节 [功能域][0x01][值]，有效功能域共 13 个，已按顺序填好；其中 0x01 实测是中控锁，其余按常见功能顺序推定，哪条对不上直接在上面对应行改两三个字母即可。")) {
                     Button {
                         pullCommands()
                     } label: {

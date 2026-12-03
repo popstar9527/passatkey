@@ -34,10 +34,23 @@ struct NokeyCredential: Codable, Equatable {
     /// 服务端返回的指令能力原文，用来补全 commandValue
     var commandLimitsRaw: String?
 
-    /// 动作 → commandValue。服务端只认 commandValue，commandName 只是标签。
-    /// 已实测：unlock = AQEB（01 01 01）、lock = AQEA（01 01 00）。
-    /// 其余动作的编码需要在官方 App 里抓一次包再补进来。
-    var commands: [String: String] = ["unlock": "AQEB", "lock": "AQEA"]
+    /// 动作 → commandValue。服务端只认 commandValue，commandName 只是标签
+    ///（实测填任意 commandName 都能过，功能完全由 commandValue 决定）。
+    /// 码结构 = 3 字节 [功能域][0x01][值 0x00/0x01]，有效域共 13 个，
+    /// 已由服务端白名单穷举确认：0x01/02/03/04/05/06/07/08/0a/0b/0d/0e/0f。
+    /// 0x01 实测 = 中控锁；其余按常见功能顺序推定，待实车标定后可改。
+    var commands: [String: String] = [
+        "lock": "AQEA", "unlock": "AQEB",              // 0x01 中控锁（已实测）
+        "windowClose": "AgEA", "windowOpen": "AgEB",     // 0x02 车窗
+        "trunkClose": "AwEA", "trunkOpen": "AwEB",       // 0x03 尾门
+        "engineOff": "BAEA", "engineOn": "BAEB",         // 0x04 引擎
+        "climateOff": "BQEA", "climateOn": "BQEB",       // 0x05 空调
+        "flash": "BgEB",                                 // 0x06 闪灯
+        "find": "BwEB",                                  // 0x07 寻车
+        "seatHeatOff": "CAEA", "seatHeatOn": "CAEB",     // 0x08 座椅加热
+        "wheelHeatOff": "CgEA", "wheelHeatOn": "CgEB",   // 0x0a 方向盘加热
+        "quickClimateOff": "CwEA", "quickClimateOn": "CwEB"  // 0x0b 快速制冷制热
+    ]
 
     var isReady: Bool {
         !baseURL.isEmpty && !appId.isEmpty && !signKey.isEmpty
@@ -82,10 +95,23 @@ final class NokeyStore: ObservableObject {
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.storageKey),
            let decoded = try? JSONDecoder().decode(NokeyCredential.self, from: data) {
-            credential = decoded
+            credential = Self.filled(decoded)
         } else {
             credential = NokeyCredential()
         }
+        save()
+    }
+
+    /// 老版本只存了两条码（解锁/上锁），升级后要把新补的码灌进去，
+    /// 否则已经登录过的用户永远看不到剩下的指令。
+    /// 判据是「没有 trunkOpen 这一项」，说明还是旧结构；用户自己改过的值一律不动。
+    static func filled(_ c: NokeyCredential) -> NokeyCredential {
+        guard c.commands["trunkOpen"] == nil else { return c }
+        var out = c
+        for (k, v) in NokeyCredential().commands where (out.commands[k] ?? "").isEmpty {
+            out.commands[k] = v
+        }
+        return out
     }
 
     /// 后台线程直接读盘，不动 @Published 属性。
@@ -94,7 +120,7 @@ final class NokeyStore: ObservableObject {
               let decoded = try? JSONDecoder().decode(NokeyCredential.self, from: data) else {
             return NokeyCredential()
         }
-        return decoded
+        return filled(decoded)
     }
 
     private func save() {
