@@ -26,10 +26,13 @@ struct RootView: View {
     @State private var vehicles: [VehicleSummary] = []
     @AppStorage("svw.passatkey.compact") private var compact = false
     @AppStorage("svw.passatkey.showHero") private var showHero = true
-    @AppStorage("svw.passatkey.climateOn") private var climateOn = false
-    @AppStorage("svw.passatkey.engineOn") private var engineOn = false
-    @AppStorage("svw.passatkey.trunkOpen") private var trunkOpen = false
-    @AppStorage("svw.passatkey.quickClimateOn") private var quickClimateOn = false
+    // 车端真实状态还没解出来（pstateData / imStateData 的位序没标定），
+    // 所以这几个开关一律从「未知」开始，不发亮、不假装知道。
+    // 以前用 @AppStorage 记着「上次点过什么」，实车早关了 App 还说已开，就是那样来的。
+    @State private var climateOn: Bool?
+    @State private var engineOn: Bool?
+    @State private var trunkOpen: Bool?
+    @State private var quickClimateOn: Bool?
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
@@ -469,7 +472,7 @@ struct RootView: View {
             Divider().padding(.horizontal, 16).opacity(0.4)
 
             HStack(spacing: 10) {
-                switchCell("车窗", isOn: status.windows.openCount > 0, symbol: "rectangle.split.3x1",
+                switchCell("车窗", isOn: nil, symbol: "rectangle.split.3x1",
                            turnOn: .windowOpen, turnOff: .windowClose)
                 switchCell("尾门", isOn: trunkOpen, symbol: "shippingbox",
                            turnOn: .trunkOpen, turnOff: .trunkClose)
@@ -492,29 +495,42 @@ struct RootView: View {
     }
 
     /// 开/关成对的都做成一颗按钮：开着就显示「关」，关着就显示「开」，不常亮。
-    private func switchCell(_ name: String, isOn: Bool, symbol: String,
+    /// 一个格子放「开 / 关」两个小按钮。车端状态没解出来之前，靠点哪个就是哪个，
+    /// 不去猜当前是开还是关，也就不会出现「实际关了 App 说已开」这种事。
+    private func switchCell(_ name: String, isOn: Bool?, symbol: String,
                             turnOn: CarAction, turnOff: CarAction) -> some View {
-        let action = isOn ? turnOff : turnOn
+        VStack(spacing: 7) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 12, weight: .medium))
+                Text(name).font(.system(size: 12, weight: .medium))
+            }
+            .foregroundColor(.secondary)
+            HStack(spacing: 6) {
+                pill("开", action: turnOn, lit: isOn == true)
+                pill("关", action: turnOff, lit: isOn == false)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.tertiarySystemGroupedBackground)))
+    }
+
+    private func pill(_ title: String, action: CarAction, lit: Bool) -> some View {
         let running = busy == action
         return Button { fire(action) } label: {
-            VStack(spacing: 6) {
-                HStack(spacing: 5) {
-                    if running {
-                        ProgressView().scaleEffect(0.55).frame(width: 16, height: 14)
-                    } else {
-                        Image(systemName: symbol).font(.system(size: 13, weight: .medium))
-                    }
-                    Text(running ? "执行中" : Self.shortTitle(action))
-                        .font(.system(size: 13, weight: .medium))
+            Group {
+                if running {
+                    ProgressView().scaleEffect(0.5)
+                } else {
+                    Text(title).font(.system(size: 13, weight: .semibold))
                 }
-                Text(isOn ? "\(name)已开" : "\(name)已关")
-                    .font(.system(size: 9))
-                    .foregroundColor(.secondary)
             }
-            .foregroundColor(.primary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color(.tertiarySystemGroupedBackground)))
+            .frame(width: 38, height: 26)
+            .foregroundColor(lit ? .white : .primary)
+            .background(
+                RoundedRectangle(cornerRadius: 9)
+                    .fill(lit ? Color.accentColor : Color(.secondarySystemGroupedBackground))
+            )
         }
         .buttonStyle(.plain)
         .disabled(busy != nil)
@@ -840,14 +856,7 @@ struct RootView: View {
                     case .windowOpen: status.windows = WindowState(frontLeft: true, frontRight: true,
                                                                   rearLeft: true, rearRight: true)
                     case .windowClose: status.windows = .closed
-                    case .climateOn: climateOn = true
-                    case .climateOff: climateOn = false
-                    case .engineOn: engineOn = true
-                    case .engineOff: engineOn = false
-                    case .trunkOpen: trunkOpen = true
-                    case .trunkClose: trunkOpen = false
-                    case .quickClimateOn: quickClimateOn = true
-                    case .quickClimateOff: quickClimateOn = false
+                    // 车端状态没解出来，发完不擅自改显示，只留「服务器已受理」的记录
                     default: break
                     }
                 }
