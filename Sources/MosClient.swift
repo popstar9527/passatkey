@@ -25,6 +25,8 @@ struct MosSession {
 struct SignStatus {
     var days: Int
     var signed: Bool
+    /// V 豆余额，拿不到就是 nil
+    var points: Int?
 }
 
 final class MosClient {
@@ -156,7 +158,11 @@ final class MosClient {
             throw MosError.api(obj["code"] as? String ?? "?", obj["description"] as? String ?? "拿不到签到信息")
         }
         let raw = (d["currentSignStatus"] as? NSNumber)?.intValue ?? 0
-        return SignStatus(days: (d["signCount"] as? NSNumber)?.intValue ?? 0, signed: raw == 1)
+        // V 豆余额单独一个接口，读不到不影响签到状态
+        let beans = (try? await points(token: token, userId: userId)) ?? nil
+        return SignStatus(days: (d["signCount"] as? NSNumber)?.intValue ?? 0,
+                          signed: raw == 1,
+                          points: beans)
     }
 
     /// 执行签到。先换 userToken（getSxToken），再 POST mweb 的 sign/info，

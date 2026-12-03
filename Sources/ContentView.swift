@@ -101,33 +101,61 @@ struct RootView: View {
         return model.isEmpty ? "上汽大众" : model
     }
 
-    /// 签到卡片：天数从 mos 读，签到动作本身在官方页面完成
+    /// 签到卡片：V 豆余额和今日是否已签都从 mos 读，签到动作走原生接口
     private var signCard: some View {
         HStack(spacing: 12) {
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.title3)
-                .foregroundColor(.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(sign.map { "连续签到 \($0.days) 天" } ?? "V 豆签到")
-                    .font(.subheadline.weight(.semibold))
-                Text(signNote ?? "点开官方页面完成今日签到")
+            ZStack {
+                Circle()
+                    .fill(Color.orange.opacity(0.14))
+                    .frame(width: 40, height: 40)
+                Image(systemName: "calendar.badge.checkmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(.orange)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(sign?.points.map { "\($0)" } ?? "--")
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundColor(.orange)
+                    Text("V 豆")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                    if sign?.signed == true {
+                        Text("今日已签")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.green.opacity(0.16)))
+                            .foregroundColor(.green)
+                    }
+                }
+                Text(signSubtitle)
                     .font(.caption2)
                     .foregroundColor(.secondary)
                     .lineLimit(2)
             }
-            Spacer()
+            Spacer(minLength: 4)
             Button {
                 doSign()
             } label: {
-                Text(signing ? "签到中…" : (sign?.signed == true ? "已签到" : "今日签到"))
+                Text(signing ? "签到中…" : (sign?.signed == true ? "已签到" : "签到"))
                     .font(.caption.weight(.semibold))
+                    .frame(minWidth: 44)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.orange)
+            .tint(sign?.signed == true ? Color.gray.opacity(0.55) : .orange)
             .disabled(signing || sign?.signed == true || !nokey.credential.canControl)
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
+    private var signSubtitle: String {
+        if let note = signNote, !note.isEmpty { return note }
+        if let s = sign {
+            return s.signed ? "连续签到 \(s.days) 天 · 明天再来" : "连续签到 \(s.days) 天 · 今天还没签"
+        }
+        return "登录后显示 V 豆余额"
     }
 
     var body: some View {
