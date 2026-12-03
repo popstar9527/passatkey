@@ -625,7 +625,7 @@ struct RootView: View {
                 statusCell("车辆", onlineText, "antenna.radiowaves.left.and.right")
             }
             if let p = place {
-                Button { tab = 2 } label: {
+                Button { tab = 1 } label: {
                     HStack(spacing: 10) {
                         statusCell("位置", p.address ?? "已取到坐标", "mappin.and.ellipse")
                         statusCell("上报", p.placeTimeText, "clock")
