@@ -692,28 +692,33 @@ struct RootView: View {
                 .buttonStyle(.plain)
                 .disabled(busy != nil)
 
-                if !samples.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("采样记录（\(samples.count)）").font(.footnote).foregroundColor(.secondary)
-                            Spacer()
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("采样记录（\(samples.count)）").font(.footnote).foregroundColor(.secondary)
+                        Spacer()
+                        if !samples.isEmpty {
                             Button("复制") { UIPasteboard.general.string = samples.joined(separator: "\n") }
                                 .font(.footnote)
                             Button("清空") { samples.removeAll() }
                                 .font(.footnote)
                                 .foregroundColor(.red)
                         }
-                        ForEach(samples, id: \.self) { line in
-                            Text(line)
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundColor(.secondary)
-                                .lineLimit(2)
-                        }
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                    if samples.isEmpty {
+                        Text("点一次「刷新车况」，这里就出现一行当前车身字节。\n车况查失败也会记一行，带错误码。")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+                    ForEach(samples, id: \.self) { line in
+                        Text(line)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.secondary)
+                            .lineLimit(2)
+                    }
                 }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
             }
             .padding(16)
         }
@@ -912,6 +917,14 @@ struct RootView: View {
         if samples.count > 12 { samples.removeFirst() }
     }
 
+    /// 查失败也记一行，免得界面上什么都不出现，看不出卡在哪
+    private func recordFailure(_ code: Int, _ message: String) {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        samples.append("\(f.string(from: Date())) 失败 code \(code) \(message)")
+        if samples.count > 12 { samples.removeFirst() }
+    }
+
     private func refreshState() {        guard busy == nil else { return }
         guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
         busy = .status
@@ -939,7 +952,7 @@ struct RootView: View {
                     if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
                         nokey.credential.needsRelogin = true
                     }
-                    if reply.ok { recordSample(reply.raw) }
+                    if reply.ok { recordSample(reply.raw) } else { recordFailure(reply.code, reply.message) }
                 }
                 push(ApiResult(title: "查车况",
                                status: reply.code,
