@@ -33,6 +33,8 @@ struct RootView: View {
     @State private var engineOn: Bool?
     @State private var trunkOpen: Bool?
     @State private var quickClimateOn: Bool?
+    /// 每次查到车况就把原始字节记一条，攒几条一比就能标定位序
+    @State private var samples: [String] = []
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
@@ -689,6 +691,29 @@ struct RootView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(busy != nil)
+
+                if !samples.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("采样记录（\(samples.count)）").font(.footnote).foregroundColor(.secondary)
+                            Spacer()
+                            Button("复制") { UIPasteboard.general.string = samples.joined(separator: "\n") }
+                                .font(.footnote)
+                            Button("清空") { samples.removeAll() }
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                        }
+                        ForEach(samples, id: \.self) { line in
+                            Text(line)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundColor(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                }
             }
             .padding(16)
         }
@@ -871,8 +896,23 @@ struct RootView: View {
         }
     }
 
-    private func refreshState() {
-        guard busy == nil else { return }
+    /// 把一次车况的原始字节记成一行，方便逐位对比
+    private func recordSample(_ raw: String) {
+        guard let obj = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
+              let d = obj["data"] as? [String: Any] else { return }
+        func hex(_ b64: String) -> String {
+            guard let data = Data(base64Encoded: b64) else { return "-" }
+            return data.map { String(format: "%02x", $0) }.joined()
+        }
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        let line = "\(f.string(from: Date())) im=\(hex(d["imStateData"] as? String ?? "")) "
+            + "ps=\(hex(d["pstateData"] as? String ?? ""))"
+        samples.append(line)
+        if samples.count > 12 { samples.removeFirst() }
+    }
+
+    private func refreshState() {        guard busy == nil else { return }
         guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
         busy = .status
         let cred = nokey.credential
@@ -899,6 +939,7 @@ struct RootView: View {
                     if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
                         nokey.credential.needsRelogin = true
                     }
+                    if reply.ok { recordSample(reply.raw) }
                 }
                 push(ApiResult(title: "查车况",
                                status: reply.code,
