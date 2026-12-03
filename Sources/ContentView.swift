@@ -474,7 +474,7 @@ struct RootView: View {
             Divider().padding(.horizontal, 16).opacity(0.4)
 
             HStack(spacing: 10) {
-                switchCell("车窗", isOn: nil, symbol: "rectangle.split.3x1",
+                switchCell("车窗", isOn: status.windows.openCount > 0, symbol: "rectangle.split.3x1",
                            turnOn: .windowOpen, turnOff: .windowClose)
                 switchCell("尾门", isOn: trunkOpen, symbol: "shippingbox",
                            turnOn: .trunkOpen, turnOff: .trunkClose)
@@ -917,6 +917,25 @@ struct RootView: View {
         if samples.count > 12 { samples.removeFirst() }
     }
 
+    /// 从 imStateData 里读锁和车窗。布局是 21:09–21:10 六组实测对出来的：
+    /// 16 字节 = ff 00 0d 00 帧头 + 4 字节时间戳 + 8 字节状态。
+    /// 状态第 5 字节（下标 13）闭锁是 0x30、解锁是 0x20；
+    /// 状态第 0 字节（下标 8）全是 00，只有降下驾驶窗那次变成 0x06。
+    /// 门开那次两行完全一样，说明门状态没随这次上报，所以门先不判。
+    private func readIM(_ raw: String) -> (locked: Bool?, windowOpen: Bool?) {
+        guard let obj = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
+              let d = obj["data"] as? [String: Any],
+              let b64 = d["imStateData"] as? String,
+              let bytes = Data(base64Encoded: b64), bytes.count >= 16 else {
+            return (nil, nil)
+        }
+        let b = [UInt8](bytes)
+        var locked: Bool?
+        if b[13] == 0x30 { locked = true } else if b[13] == 0x20 { locked = false }
+        let windowOpen = b[8] != 0
+        return (locked, windowOpen)
+    }
+
     /// 查失败也记一行，免得界面上什么都不出现，看不出卡在哪
     private func recordFailure(_ code: Int, _ message: String) {
         let f = DateFormatter()
@@ -925,7 +944,8 @@ struct RootView: View {
         if samples.count > 12 { samples.removeFirst() }
     }
 
-    private func refreshState() {        guard busy == nil else { return }
+    private func refreshState() {
+        guard busy == nil else { return }
         guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
         busy = .status
         let cred = nokey.credential
@@ -933,16 +953,21 @@ struct RootView: View {
             do {
                 let (reply, renewed) = try await NokeyClient.shared.vehicleStateRenewing(cred)
                 let parsed = VehicleStatusParser.parse(reply.raw)
+                let im = readIM(reply.raw)
                 await MainActor.run {
                     busy = nil
                     if let renewed { nokey.credential = renewed }
                     online = reply.onlineStatus
                     lastTalk = Date()
-                    // 只覆盖解析出来的字段：车况取不到时保留上一次操作留下的状态，
-                    // 免得把动画里的「已解锁」硬刷成「已上锁」。
-                    if let lk = parsed.locked { status.locked = lk }
+                    // imStateData 里标定过的两项优先，其余仍只信解析器给出的确定值
+                    if let lk = im.locked { status.locked = lk }
+                    if let lk = parsed.locked, im.locked == nil { status.locked = lk }
+                    if let wo = im.windowOpen {
+                        status.windows = wo
+                            ? WindowState(frontLeft: true, frontRight: true, rearLeft: true, rearRight: true)
+                            : .closed
+                    }
                     if parsed.doors.anyOpen { status.doors = parsed.doors }
-                    if parsed.windows.openCount > 0 { status.windows = parsed.windows }
                     if let r = parsed.rangeKm { status.rangeKm = r }
                     if let o = parsed.odometerKm { status.odometerKm = o }
                     if let lat = parsed.latitude, let lng = parsed.longitude {
