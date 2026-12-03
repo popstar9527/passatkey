@@ -213,16 +213,12 @@ struct RootView: View {
         signNote = "正在签到…"
         Task {
             do {
-                let ok = try await MosClient.shared.submitSign(token: token, userId: uid)
+                let fresh = try await MosClient.shared.submitSign(token: token, userId: uid)
                 await MainActor.run {
                     signing = false
-                    if ok {
-                        lastSignDay = Self.todayKey
-                        signNote = "今日签到完成"
-                        loadSign()
-                    } else {
-                        signNote = "服务端没确认这次签到，刷新看状态"
-                    }
+                    lastSignDay = Self.todayKey
+                    sign = fresh
+                    signNote = "今日签到完成"
                 }
             } catch {
                 await MainActor.run {

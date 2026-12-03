@@ -144,15 +144,33 @@ final class MosClient {
         return o[key] as? String
     }
 
-    /// 签到状态。官方 App 的签到页读的就是这个接口：连续天数、今日是否已签。
+    /// 签到专用的 userToken。mos 的 accessToken 只有身份，签到与签到状态
+    /// 都必须再换一张 userToken 放进 X-COP-accessToken，否则接口回 000001（无权限）。
+    private func sxToken(token: String, userId: String) async throws -> String {
+        let sx = try await request(
+            "https://api.mos.csvw.com/mos/operation/home/api/v2/users/\(userId)/getSxToken?userId=\(userId)",
+            method: "GET", headers: headers(token: token), body: nil, contentType: nil)
+        guard let d = sx["data"] as? [String: Any],
+              let userToken = d["userToken"] as? String, !userToken.isEmpty else {
+            throw MosError.api(sx["code"] as? String ?? "?",
+                               sx["description"] as? String ?? "拿不到签到令牌")
+        }
+        return userToken
+    }
+
+    /// 签到状态。连续天数、今日是否已签都从这个接口读，
+    /// 必须带 X-COP-accessToken（userToken），否则服务端只回空的 000001。
     func signInfo(token: String, userId: String) async throws -> SignStatus {
         guard let idp = Self.jwtField(token, key: "ssoid"), !idp.isEmpty else {
             throw MosError.transport("令牌里没有身份标识，重新登录一次")
         }
+        let userToken = try await sxToken(token: token, userId: userId)
+        var h = headers(token: token)
+        h["X-COP-accessToken"] = userToken
+        h["Accept-Language"] = "zh_CN"
         let url = "https://api.mos.csvw.com/mos/api/v1/user/sign/info"
             + "?activityId=MOS_SX_Sign_1001&brand=vw&idpId=\(idp)&type=center&userId=\(userId)"
-        let obj = try await request(url, method: "GET", headers: headers(token: token),
-                                    body: nil, contentType: nil)
+        let obj = try await request(url, method: "GET", headers: h, body: nil, contentType: nil)
         guard (obj["code"] as? String) == "000000",
               let d = obj["data"] as? [String: Any] else {
             throw MosError.api(obj["code"] as? String ?? "?", obj["description"] as? String ?? "拿不到签到信息")
@@ -167,18 +185,13 @@ final class MosClient {
 
     /// 执行签到。先换 userToken（getSxToken），再 POST mweb 的 sign/info，
     /// 带 X-COP-accessToken —— 带这个令牌的请求直接过业务层，不会落到 WAF 的 JS 挑战页。
-    func submitSign(token: String, userId: String) async throws -> Bool {
+    /// 重复签到是幂等的：已签过也回 000000，signCount 不变，直接把返回的
+    /// signCount / currentSignStatus 解析成 SignStatus 交给界面，省一次查询。
+    func submitSign(token: String, userId: String) async throws -> SignStatus {
         guard let idp = Self.jwtField(token, key: "ssoid"), !idp.isEmpty else {
             throw MosError.transport("令牌里没有身份标识，重新登录一次")
         }
-        let sx = try await request(
-            "https://api.mos.csvw.com/mos/operation/home/api/v2/users/\(userId)/getSxToken?userId=\(userId)",
-            method: "GET", headers: headers(token: token), body: nil, contentType: nil)
-        guard let sxData = sx["data"] as? [String: Any],
-              let userToken = sxData["userToken"] as? String, !userToken.isEmpty else {
-            throw MosError.api(sx["code"] as? String ?? "?",
-                               sx["description"] as? String ?? "拿不到签到令牌")
-        }
+        let userToken = try await sxToken(token: token, userId: userId)
 
         var h = headers(token: token)
         h["Accept-Language"] = "zh_CN"
@@ -192,7 +205,15 @@ final class MosClient {
         let obj = try await request("https://mweb.mos.csvw.com/mos/operation/home/api/v3/user/sign/info",
                                     method: "POST", headers: h, body: data,
                                     contentType: "application/json; charset=utf-8")
-        return (obj["code"] as? String) == "000000"
+        guard (obj["code"] as? String) == "000000" else {
+            throw MosError.api(obj["code"] as? String ?? "?", obj["description"] as? String ?? "签到没通过")
+        }
+        let d = obj["data"] as? [String: Any] ?? [:]
+        let beans = (try? await points(token: token, userId: userId)) ?? nil
+        // 已经签过的情况下服务端也回 000000，currentSignStatus 仍是 1，当作已签
+        return SignStatus(days: (d["signCount"] as? NSNumber)?.intValue ?? 0,
+                          signed: ((d["currentSignStatus"] as? NSNumber)?.intValue ?? 1) == 1,
+                          points: beans)
     }
 
     /// V 豆余额。签到页顶上的大数字读的就是这个。

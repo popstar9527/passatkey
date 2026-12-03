@@ -64,9 +64,10 @@ enum Background {
                 let today = dayKey()
                 if signedDay != today, !cred.mosAccessToken.isEmpty, !cred.mosUserId.isEmpty {
                     if let done = try? await MosClient.shared.submitSign(token: cred.mosAccessToken,
-                                                                        userId: cred.mosUserId),
-                       done {
-                        UserDefaults.standard.set(today, forKey: "svw.passatkey.lastSignDay")
+                                                                        userId: cred.mosUserId) {
+                        if done.signed {
+                            UserDefaults.standard.set(today, forKey: "svw.passatkey.lastSignDay")
+                        }
                         ok = true
                     }
                 }
