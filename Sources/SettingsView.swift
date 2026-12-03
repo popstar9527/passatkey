@@ -16,7 +16,12 @@ struct SettingsView: View {
     @State private var pulling = false
     @State private var pullNote: String?
 
-    private var knownCount: Int { cred.commands.filter { !$0.value.isEmpty }.count }
+    /// 「查车况」走的是 getVehicleState，不是指令，别混进编码表里
+    private var commandCases: [CarAction] { CarAction.allCases.filter { $0 != .status } }
+
+    private var knownCount: Int {
+        commandCases.filter { !(cred.commands[$0.rawValue] ?? "").isEmpty }.count
+    }
 
     var body: some View {
         NavigationView {
@@ -145,7 +150,7 @@ struct SettingsView: View {
                     .disabled(!cred.isReady)
                 }
 
-                Section(header: Text("指令编码（\(knownCount)/\(CarAction.allCases.count) 条已填）"),
+                Section(header: Text("指令编码（\(knownCount)/\(commandCases.count) 条已填）"),
                         footer: Text(pullNote ?? "服务端只认 commandValue，commandName 只是标签。码是 3 字节 [功能域][0x01][值]，有效功能域共 13 个，已按顺序填好；其中 0x01 实测是中控锁，其余按常见功能顺序推定，哪条对不上直接在上面对应行改两三个字母即可。")) {
                     Button {
                         pullCommands()
@@ -159,7 +164,7 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(pulling || !nokey.credential.canControl)
-                    ForEach(CarAction.allCases) { action in
+                    ForEach(commandCases) { action in
                         HStack(spacing: 10) {
                             Image(systemName: action.symbol).font(.caption)
                                 .foregroundColor(.secondary)
