@@ -7,6 +7,7 @@ struct RootView: View {
     @StateObject private var store = ConfigStore()
     @StateObject private var nokey: NokeyStore
     @StateObject private var locator = LocationService()
+    @ObservedObject private var ble = BleKey.shared
 
     /// 允许外部把同一个 NokeyStore 传进来，避免壳界面和原生界面各存一份凭据。
     init(nokey: NokeyStore? = nil) {
@@ -15,20 +16,51 @@ struct RootView: View {
 
     @State private var showSettings = false
     @State private var showLogin = false
+    @State private var showBle = false
     @State private var tab = 0
     @State private var log: [ApiResult] = []
     @State private var status = VehicleStatus.empty
-    @State private var expandedActions = false
     @State private var busy: CarAction?
     @State private var online: Int?
     @State private var lastTalk: Date?
     @State private var vehicles: [VehicleSummary] = []
     @AppStorage("svw.passatkey.compact") private var compact = false
+    @AppStorage("svw.passatkey.showHero") private var showHero = false
+    @AppStorage("svw.passatkey.climateOn") private var climateOn = false
+    @AppStorage("svw.passatkey.engineOn") private var engineOn = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
     @State private var sign: SignStatus?
     @State private var signNote: String?
+
+    /// 车锁状态：拿不到车况时按「已锁」显示，避免误以为敞着
+    private var isLocked: Bool { status.locked ?? true }
+
+    /// 主按钮永远显示「下一步能做的事」：锁着就显示解锁，开着就显示闭锁
+    private var lockAction: CarAction { isLocked ? .unlock : .lock }
+
+    private var bleConnected: Bool { ble.connectedID != nil }
+
+    private var bleStatusText: String {
+        if let name = ble.connectedName, ble.connectedID != nil {
+            return "已连接 · \(name)"
+        }
+        switch ble.state {
+        case .poweredOff: return "蓝牙没开，去系统设置里打开"
+        case .unauthorized: return "没有蓝牙权限"
+        case .unsupported: return "这台设备不支持蓝牙"
+        default: break
+        }
+        if ble.scanning { return "正在扫描附近设备…" }
+        return "未连接，点进来扫一次"
+    }
+
+    private var bleTint: Color {
+        if bleConnected { return .green }
+        if ble.scanning { return .orange }
+        return .secondary
+    }
 
     private var rangeText: String {
         guard let km = status.rangeKm else { return "—" }
@@ -69,8 +101,6 @@ struct RootView: View {
         return model.isEmpty ? "上汽大众" : model
     }
 
-    private var primaryActions: [CarAction] { [.unlock, .lock, .find, .flash] }
-
     /// 签到卡片：天数从 mos 读，签到动作本身在官方页面完成
     private var signCard: some View {
         HStack(spacing: 12) {
@@ -100,17 +130,19 @@ struct RootView: View {
         .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
     }
 
-    private var secondaryActions: [CarAction] {
-        [.windowOpen, .windowClose, .climateOn, .climateOff,
-         .engineOn, .engineOff, .flash, .status]
-    }
-
     var body: some View {
         TabView(selection: $tab) {
-            carPage.tag(0)
-            locationPage.tag(1)
-            logPage.tag(2)
+            carPage
+                .tabItem { Label("车辆", systemImage: "car.fill") }
+                .tag(0)
+            locationPage
+                .tabItem { Label("位置", systemImage: "location.fill") }
+                .tag(1)
+            logPage
+                .tabItem { Label("记录", systemImage: "list.bullet") }
+                .tag(2)
         }
+        .tint(Color(red: 0.14, green: 0.42, blue: 0.94))
         .onAppear {
             locator.requestPermission()
             loadSign()
@@ -119,6 +151,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
+        .sheet(isPresented: $showBle) { NavigationView { BleKeyView() } }
         .sheet(isPresented: $showLogin) {
             LoginView(nokey: nokey) { _, cars in
                 vehicles = cars
@@ -194,21 +227,21 @@ struct RootView: View {
             VStack(spacing: 14) {
                 header
 
-                if !compact { hero }
+                if showHero && !compact { hero }
 
                 if !nokey.credential.canControl {
                     loginBanner
                 }
 
-                quickRow
-                signCard
+                controlCard
+                bluetoothCard
                 if !compact {
                     statusGrid
-                    morePanel
                 }
+                signCard
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 20)
+            .padding(.bottom, 24)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
@@ -296,6 +329,19 @@ struct RootView: View {
                            endPoint: .bottom)
         )
         .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .topTrailing) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { showHero = false }
+            } label: {
+                Image(systemName: "eye.slash.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.9))
+                    .padding(8)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(10)
+        }
     }
 
     private func heroMetric(_ cap: String, _ value: String) -> some View {
@@ -327,31 +373,173 @@ struct RootView: View {
         .buttonStyle(.plain)
     }
 
-    private var quickRow: some View {
-        HStack(spacing: 10) {
-            ForEach(primaryActions) { action in
-                Button { fire(action) } label: {
-                    VStack(spacing: 7) {
-                        ZStack {
-                            Circle()
-                                .fill(Color(.secondarySystemGroupedBackground))
-                                .frame(width: 54, height: 54)
-                            if busy == action {
-                                ProgressView().scaleEffect(0.7)
-                            } else {
-                                Image(systemName: action.symbol)
-                                    .font(.system(size: 21, weight: .semibold))
-                                    .foregroundColor(.accentColor)
-                            }
-                        }
-                        Text(action.title).font(.caption2).foregroundColor(.secondary)
+    // MARK: - 主控卡片
+
+    /// 一张卡里放完事：左边报锁态，右边一颗按钮永远显示「下一步能做的事」。
+    /// 按钮不做常亮，按下才转圈，做完就熄。
+    private var controlCard: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Image(systemName: isLocked ? "lock.fill" : "lock.open.fill")
+                            .font(.caption2)
+                            .foregroundColor(isLocked ? .secondary : .orange)
+                        Text(status.locked == nil ? "车锁状态未知" : (isLocked ? "车辆已上锁" : "车辆已解锁"))
+                            .font(.headline)
                     }
-                    .frame(maxWidth: .infinity)
+                    Text(status.locked == nil
+                         ? "先刷新一次车况；按上一次操作，这里默认按已锁处理"
+                         : (isLocked ? "点一下解锁，靠近就能上车" : "离车时顺手闭锁"))
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+                Spacer(minLength: 8)
+                Button { fire(lockAction) } label: {
+                    HStack(spacing: 8) {
+                        if busy == lockAction {
+                            ProgressView().tint(.white).scaleEffect(0.8)
+                        } else {
+                            Image(systemName: lockAction.symbol)
+                                .font(.system(size: 17, weight: .semibold))
+                        }
+                        Text(lockAction.title)
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(width: 116, height: 48)
+                    .background(
+                        Capsule().fill(
+                            LinearGradient(colors: isLocked
+                                           ? [Color(red: 0.17, green: 0.46, blue: 0.98),
+                                              Color(red: 0.08, green: 0.30, blue: 0.84)]
+                                           : [Color(red: 0.22, green: 0.24, blue: 0.28),
+                                              Color(red: 0.11, green: 0.12, blue: 0.14)],
+                                           startPoint: .topLeading,
+                                           endPoint: .bottomTrailing))
+                    )
+                    .shadow(color: (isLocked ? Color.blue : Color.black).opacity(0.20), radius: 9, y: 4)
                 }
                 .buttonStyle(.plain)
-                .disabled(busy != nil)
+                .disabled(busy != nil || !nokey.credential.canControl)
+                .opacity(nokey.credential.canControl ? 1 : 0.45)
             }
+            .padding(16)
+
+            Divider().padding(.horizontal, 16).opacity(0.4)
+
+            HStack(spacing: 10) {
+                switchCell("车窗", isOn: status.windows.openCount > 0, symbol: "rectangle.split.3x1",
+                           turnOn: .windowOpen, turnOff: .windowClose)
+                switchCell("空调", isOn: climateOn, symbol: "snowflake",
+                           turnOn: .climateOn, turnOff: .climateOff)
+                switchCell("引擎", isOn: engineOn, symbol: "engine.combustion",
+                           turnOn: .engineOn, turnOff: .engineOff)
+            }
+            .padding(12)
+
+            HStack(spacing: 10) {
+                actionCell(.find)
+                actionCell(.flash)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
         }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    /// 开/关成对的都做成一颗按钮：开着就显示「关」，关着就显示「开」，不常亮。
+    private func switchCell(_ name: String, isOn: Bool, symbol: String,
+                            turnOn: CarAction, turnOff: CarAction) -> some View {
+        let action = isOn ? turnOff : turnOn
+        let running = busy == action
+        return Button { fire(action) } label: {
+            VStack(spacing: 6) {
+                HStack(spacing: 5) {
+                    if running {
+                        ProgressView().scaleEffect(0.55).frame(width: 16, height: 14)
+                    } else {
+                        Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                    }
+                    Text(running ? "执行中" : Self.shortTitle(action))
+                        .font(.system(size: 13, weight: .medium))
+                }
+                Text(isOn ? "\(name)已开" : "\(name)已关")
+                    .font(.system(size: 9))
+                    .foregroundColor(.secondary)
+            }
+            .foregroundColor(.primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 11)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color(.tertiarySystemGroupedBackground)))
+        }
+        .buttonStyle(.plain)
+        .disabled(busy != nil)
+    }
+
+    private func actionCell(_ action: CarAction) -> some View {
+        let running = busy == action
+        return Button { fire(action) } label: {
+            HStack(spacing: 7) {
+                if running {
+                    ProgressView().scaleEffect(0.6)
+                } else {
+                    Image(systemName: action.symbol).font(.system(size: 13, weight: .medium))
+                }
+                Text(action.title).font(.system(size: 13, weight: .medium))
+            }
+            .foregroundColor(.primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 11)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color(.tertiarySystemGroupedBackground)))
+        }
+        .buttonStyle(.plain)
+        .disabled(busy != nil)
+    }
+
+    private static func shortTitle(_ action: CarAction) -> String {
+        switch action {
+        case .windowOpen:  return "开窗"
+        case .windowClose: return "关窗"
+        case .climateOn:   return "开空调"
+        case .climateOff:  return "关空调"
+        case .engineOn:    return "启动"
+        case .engineOff:   return "熄火"
+        default:           return action.title
+        }
+    }
+
+    /// 蓝牙钥匙：主界面就能看到连没连上，点进去扫车、看 GATT。
+    private var bluetoothCard: some View {
+        Button { showBle = true } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(bleConnected ? Color.green.opacity(0.14) : Color(.tertiarySystemGroupedBackground))
+                        .frame(width: 42, height: 42)
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(bleConnected ? .green : .secondary)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("蓝牙钥匙")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.primary)
+                    Text(bleStatusText)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Circle().fill(bleTint).frame(width: 8, height: 8)
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
     }
 
     private var statusGrid: some View {
@@ -383,50 +571,6 @@ struct RootView: View {
         }
         .padding(12)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-    }
-
-    private var morePanel: some View {
-        VStack(spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) { expandedActions.toggle() }
-            } label: {
-                HStack {
-                    Text("更多功能").font(.subheadline).bold()
-                    Spacer()
-                    Text("\(nokey.credential.commands.filter { !$0.value.isEmpty }.count)/\(CarAction.allCases.count) 条可用")
-                        .font(.caption2).foregroundColor(.secondary)
-                    Image(systemName: expandedActions ? "chevron.up" : "chevron.down").font(.caption2)
-                }
-                .padding(14)
-            }
-            .buttonStyle(.plain)
-
-            if expandedActions {
-                Divider().padding(.horizontal, 14)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(secondaryActions) { action in
-                        Button { fire(action) } label: {
-                            HStack(spacing: 8) {
-                                if busy == action {
-                                    ProgressView().scaleEffect(0.6)
-                                } else {
-                                    Image(systemName: action.symbol).font(.footnote)
-                                }
-                                Text(action.title).font(.footnote)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 10)
-                            .padding(.horizontal, 12)
-                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(busy != nil)
-                    }
-                }
-                .padding(14)
-            }
-        }
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
     // MARK: - 位置页
@@ -635,6 +779,10 @@ struct RootView: View {
                     case .windowOpen: status.windows = WindowState(frontLeft: true, frontRight: true,
                                                                   rearLeft: true, rearRight: true)
                     case .windowClose: status.windows = .closed
+                    case .climateOn: climateOn = true
+                    case .climateOff: climateOn = false
+                    case .engineOn: engineOn = true
+                    case .engineOff: engineOn = false
                     default: break
                     }
                 }
