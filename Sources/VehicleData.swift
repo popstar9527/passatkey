@@ -7,6 +7,7 @@ import CoreLocation
 struct VehicleStatus {
     var rangeKm: Double?
     var odometerKm: Double?
+    var oilL: Double?
     var locked: Bool?
     var latitude: Double?
     var longitude: Double?
@@ -46,6 +47,22 @@ enum VehicleStatusParser {
         var status = VehicleStatus()
         status.rangeKm = firstNumber(in: root, keys: rangeKeys)
         status.odometerKm = firstNumber(in: root, keys: odometerKeys)
+        // 真实油量/里程不在 JSON 字段里，而在 pstateData 这段 28 字节的二进制帧内。
+        // 实测标定（2026-12-03，与官方 App 核对一致）：
+        //   [10]      剩余油量 L（0x1a = 26L）
+        //   [11...14] 总里程 km，大端 32 位（0x00006369 = 25449km）
+        //   [7]       车内温度，x*0.5
+        //   [9]       电瓶电压，x*0.1
+        if let b64 = firstString(in: root, keys: ["pstatedata"]),
+           let raw = Data(base64Encoded: b64) {
+            let bytes = [UInt8](raw)
+            if bytes.count >= 15 {
+                let mile = (UInt32(bytes[11]) << 24) | (UInt32(bytes[12]) << 16)
+                    | (UInt32(bytes[13]) << 8) | UInt32(bytes[14])
+                if mile > 0, mile < 2_000_000 { status.odometerKm = Double(mile) }
+                if bytes[10] > 0, bytes[10] <= 120 { status.oilL = Double(bytes[10]) }
+            }
+        }
         if let lat = firstNumber(in: root, keys: latKeys), let lng = firstNumber(in: root, keys: lngKeys) {
             status.latitude = lat
             status.longitude = lng
@@ -149,6 +166,22 @@ enum VehicleStatusParser {
             if ["1", "true", "open", "opened", "开", "开启", "已开"].contains(t) { return true }
             if ["0", "false", "close", "closed", "关", "关闭", "已关"].contains(t) { return false }
             return nil
+        }
+        return nil
+    }
+
+    private static func firstString(in any: Any, keys: [String]) -> String? {
+        if let dict = any as? [String: Any] {
+            for (key, value) in dict where keys.contains(key.lowercased()) {
+                if let s = value as? String, !s.isEmpty { return s }
+            }
+            for (_, value) in dict {
+                if let found = firstString(in: value, keys: keys) { return found }
+            }
+        } else if let array = any as? [Any] {
+            for value in array {
+                if let found = firstString(in: value, keys: keys) { return found }
+            }
         }
         return nil
     }

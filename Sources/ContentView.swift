@@ -81,9 +81,13 @@ struct RootView: View {
         return .secondary
     }
 
-    private var rangeText: String {
-        guard let km = status.rangeKm else { return "—" }
-        return "\(Int(km.rounded())) km"
+    /// 只显示真正拿得到值的指标，没数据的整格不出现（续航暂无可用数据源）
+    private var heroMetrics: [(String, String)] {
+        var out: [(String, String)] = []
+        if let liters = status.oilL { out.append(("油量", "\(Int(liters.rounded())) L")) }
+        if let km = status.odometerKm { out.append(("里程", "\(Int(km.rounded())) km")) }
+        if distanceText != "—" { out.append(("距你", distanceText)) }
+        return out
     }
 
     private var distanceText: String {
@@ -363,15 +367,18 @@ struct RootView: View {
                 .frame(height: 232)
                 .padding(.top, 6)
 
-            HStack(spacing: 18) {
-                heroMetric("续航", rangeText)
-                heroMetric("里程", status.odometerKm.map { "\(Int($0.rounded())) km" } ?? "—")
-                heroMetric("距你", distanceText)
+            if !heroMetrics.isEmpty {
+                let metrics = heroMetrics
+                HStack(spacing: 18) {
+                    ForEach(metrics.indices, id: \.self) { index in
+                        heroMetric(metrics[index].0, metrics[index].1)
+                    }
+                }
+                .padding(.vertical, 10)
+                .padding(.horizontal, 16)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.bottom, 12)
             }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 16)
-            .background(.ultraThinMaterial, in: Capsule())
-            .padding(.bottom, 12)
         }
         .background(
             LinearGradient(colors: [Color(red: 0.118, green: 0.128, blue: 0.145),
@@ -1186,6 +1193,7 @@ struct RootView: View {
                     if parsed.doors.anyOpen { status.doors = parsed.doors }
                     if let r = parsed.rangeKm { status.rangeKm = r }
                     if let o = parsed.odometerKm { status.odometerKm = o }
+                    if let l = parsed.oilL { status.oilL = l }
                     if let lat = parsed.latitude, let lng = parsed.longitude {
                         status.latitude = lat
                         status.longitude = lng
