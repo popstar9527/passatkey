@@ -726,7 +726,7 @@ struct RootView: View {
     }
 
     private var coordinateText: String {
-        guard let car = status.coordinate else { return "车在休眠时取不到坐标，先刷新一次车况" }
+        guard let car = status.coordinate else { return "车况接口里没有坐标字段，位置接口还没接上" }
         return String(format: "%.5f, %.5f", car.latitude, car.longitude)
     }
 
@@ -810,7 +810,7 @@ struct RootView: View {
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "map").font(.title3).foregroundColor(.secondary)
-                    Text("车在休眠时取不到坐标，先刷新一次车况")
+                    Text("车况接口里没有坐标字段，位置接口还没接上")
                         .font(.caption2).foregroundColor(.secondary)
                 }
                 .frame(maxWidth: .infinity)
