@@ -341,7 +341,7 @@ struct BleKeyView: View {
             }
 
             Section(header: Text("钥匙数据"),
-                    footer: Text("数字钥匙是服务端下发的，先拉一次「key/download」把结构看清，比对着界面猜协议靠谱。凭据失效会直接报 10002030，那就先退出账号重登一次。")) {
+                    footer: Text("数字钥匙由服务端下发，但这个接口还要求 pkd（钥匙包标识），只有官方 App 里真正开通过蓝牙钥匙、拿到过钥匙包之后才会有。没开通就一定报「pkd不能为空」，不是这里写错了。下一步要在官方 App 里开通蓝牙钥匙，再抓一次 key/download，看它带的 pkd 长什么样。")) {
                 Button {
                     pullKey()
                 } label: {
@@ -456,7 +456,11 @@ struct BleKeyView: View {
                 let reply = try await NokeyClient.shared.send(cred, path: "/key/a/v1/key/download",
                                                               body: ["sn": cred.sn])
                 await MainActor.run {
-                    keyRaw = "code \(reply.code)  \(reply.message)\n\(reply.raw)"
+                    var text = "code \(reply.code)  \(reply.message)\n\(reply.raw)"
+                    if reply.code == 21010002, reply.message.contains("pkd") {
+                        text = "还差 pkd（钥匙包标识）。这个值只在官方 App 开通蓝牙钥匙后才有，得先开通再抓一次这个接口。\n\n" + text
+                    }
+                    keyRaw = text
                     loadingKey = false
                 }
             } catch {

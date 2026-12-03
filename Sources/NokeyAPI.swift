@@ -369,9 +369,48 @@ final class NokeyClient {
         }
     }
 
+    /// nokey 的 accessToken 大约一小时就作废（实测：18:42 换的凭据 19:40 就回
+    /// 10002030）。但主账号的 mos 令牌有两小时，可以拿它重新换一套 nokey 凭据，
+    /// 不必每次都发短信。主账号令牌也过期了才真的要重登。
+    func renew(_ cred: NokeyCredential) async throws -> NokeyCredential {
+        guard !cred.mosAccessToken.isEmpty, !cred.mosUserId.isEmpty else {
+            throw NokeyError.server(10002030, "主账号令牌不在了，需要重新短信登录")
+        }
+        let session = MosSession(accessToken: cred.mosAccessToken,
+                                 refreshToken: cred.mosRefreshToken ?? "",
+                                 userId: cred.mosUserId,
+                                 expireIn: 0)
+        let credential = try await MosClient.shared.credential(session: session)
+        let payload = try await MosClient.shared.nokeyLogin(credential: credential)
+        let signKey = payload["signKey"] as? String ?? ""
+        let accessToken = payload["accessToken"] as? String ?? ""
+        guard !signKey.isEmpty, !accessToken.isEmpty else {
+            throw NokeyError.server(10002030, "换新凭据没返回令牌")
+        }
+        var out = cred
+        out.signKey = signKey
+        out.accessToken = accessToken
+        out.ticket = payload["userTicket"] as? String ?? ""
+        out.userId = payload["userId"] as? String ?? cred.userId
+        out.refreshToken = payload["refreshToken"] as? String ?? cred.refreshToken
+        out.tokenExpireAt = (payload["tokenTimeOutTime"] as? NSNumber)?.doubleValue ?? 0
+        out.needsRelogin = false
+        return out
+    }
+
+    /// 查车况；碰到令牌过期先自动换一套再重试一次。
+    /// 第二个返回值非 nil 表示换过凭据，调用方要把它存回去。
+    func vehicleStateRenewing(_ cred: NokeyCredential) async throws -> (NokeyReply, NokeyCredential?) {
+        let first = try await vehicleState(cred)
+        guard !first.ok, Self.isAuthExpired(code: first.code, message: first.message) else {
+            return (first, nil)
+        }
+        let fresh = try await renew(cred)
+        return (try await vehicleState(fresh), fresh)
+    }
+
     /// 一条链路走完：短信登录 → 银基凭证 → nokey 凭据 → 车辆列表
-    func signIn(mobile: String, smsCode: String) async throws -> (NokeyCredential, [VehicleSummary]) {
-        let session = try await MosClient.shared.login(mobile: mobile, smsCode: smsCode)
+    func signIn(mobile: String, smsCode: String) async throws -> (NokeyCredential, [VehicleSummary]) {        let session = try await MosClient.shared.login(mobile: mobile, smsCode: smsCode)
         let credential = try await MosClient.shared.credential(session: session)
         let payload = try await MosClient.shared.nokeyLogin(credential: credential)
 

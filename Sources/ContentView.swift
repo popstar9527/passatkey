@@ -820,10 +820,20 @@ struct RootView: View {
 
         Task {
             do {
-                let reply = try await NokeyClient.shared.remoteCmd(cred, action: action)
+                var reply = try await NokeyClient.shared.remoteCmd(cred, action: action)
+                // 令牌过期就先静默换一套再补发，不打扰人
+                if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message),
+                   let fresh = try? await NokeyClient.shared.renew(cred) {
+                    await MainActor.run { nokey.credential = fresh }
+                    reply = try await NokeyClient.shared.remoteCmd(fresh, action: action)
+                }
+                let finalReply = reply
                 await MainActor.run {
                     busy = nil
                     lastTalk = Date()
+                    if !finalReply.ok, NokeyClient.isAuthExpired(code: finalReply.code, message: finalReply.message) {
+                        nokey.credential.needsRelogin = true
+                    }
                     switch action {
                     case .unlock: status.locked = false
                     case .lock: status.locked = true
@@ -842,8 +852,9 @@ struct RootView: View {
                     }
                 }
                 push(ApiResult(title: action.title,
-                               status: reply.code,
-                               body: reply.ok ? "服务器已受理（\(reply.message)）" : "\(reply.code) · \(reply.message)"))
+                               status: finalReply.code,
+                               body: finalReply.ok ? "服务器已受理（\(finalReply.message)）"
+                                                   : "\(finalReply.code) · \(finalReply.message)"))
             } catch {
                 await MainActor.run { busy = nil }
                 push(ApiResult(title: action.title, status: 998, body: error.localizedDescription))
@@ -858,10 +869,11 @@ struct RootView: View {
         let cred = nokey.credential
         Task {
             do {
-                let reply = try await NokeyClient.shared.vehicleState(cred)
+                let (reply, renewed) = try await NokeyClient.shared.vehicleStateRenewing(cred)
                 let parsed = VehicleStatusParser.parse(reply.raw)
                 await MainActor.run {
                     busy = nil
+                    if let renewed { nokey.credential = renewed }
                     online = reply.onlineStatus
                     lastTalk = Date()
                     // 只覆盖解析出来的字段：车况取不到时保留上一次操作留下的状态，
