@@ -35,6 +35,8 @@ struct RootView: View {
     @State private var quickClimateOn: Bool?
     /// 每次查到车况就把原始字节记一条，攒几条一比就能标定位序
     @State private var samples: [String] = []
+    /// 车辆位置（走 /key/a/v1/vehicle/map/position）
+    @State private var place: CarPlace?
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
@@ -622,6 +624,15 @@ struct RootView: View {
                 statusCell("尾门", status.doors.trunk ? "已开" : "关闭", "car.rear")
                 statusCell("车辆", onlineText, "antenna.radiowaves.left.and.right")
             }
+            if let p = place {
+                Button { tab = 2 } label: {
+                    HStack(spacing: 10) {
+                        statusCell("位置", p.address ?? "已取到坐标", "mappin.and.ellipse")
+                        statusCell("上报", p.placeTimeText, "clock")
+                    }
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
@@ -650,9 +661,25 @@ struct RootView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
                         Image(systemName: "location.fill").foregroundColor(.blue)
-                        Text("车辆位置").font(.subheadline).bold()
+                        Text(place?.address ?? "车辆位置").font(.subheadline).bold()
                         Spacer()
                         Text(locatorNote).font(.caption2).foregroundColor(.secondary)
+                    }
+                    if let p = place {
+                        if let detail = p.detailAddress, detail != p.address {
+                            Text(detail).font(.footnote).foregroundColor(.secondary)
+                        }
+                        HStack(spacing: 12) {
+                            Label(p.placeTimeText, systemImage: "clock")
+                            if let s = p.speedKmh, s >= 1 {
+                                Label(String(format: "%.0f km/h", s), systemImage: "speedometer")
+                            }
+                            if let h = p.heading {
+                                Label(String(format: "朝向 %.0f°", h), systemImage: "location.north")
+                            }
+                        }
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
                     }
                     Text(coordinateText)
                         .font(.system(.footnote, design: .monospaced))
@@ -726,8 +753,8 @@ struct RootView: View {
     }
 
     private var coordinateText: String {
-        guard let car = status.coordinate else { return "车况接口里没有坐标字段，位置接口还没接上" }
-        return String(format: "%.5f, %.5f", car.latitude, car.longitude)
+        guard let car = status.coordinate else { return "还没取到坐标，点下面「刷新车况」" }
+        return String(format: "WGS84  %.5f, %.5f", car.latitude, car.longitude)
     }
 
     private var locatorNote: String {
@@ -810,7 +837,7 @@ struct RootView: View {
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "map").font(.title3).foregroundColor(.secondary)
-                    Text("车况接口里没有坐标字段，位置接口还没接上")
+                    Text("还没取到坐标，点下面「刷新车况」")
                         .font(.caption2).foregroundColor(.secondary)
                 }
                 .frame(maxWidth: .infinity)
@@ -954,9 +981,12 @@ struct RootView: View {
                 let (reply, renewed) = try await NokeyClient.shared.vehicleStateRenewing(cred)
                 let parsed = VehicleStatusParser.parse(reply.raw)
                 let im = readIM(reply.raw)
+                // 位置走另一个接口，车况里本来就没有坐标
+                let loc = try? await NokeyClient.shared.mapPositionRenewing(renewed ?? cred)
                 await MainActor.run {
                     busy = nil
                     if let renewed { nokey.credential = renewed }
+                    else if let loc, let fresh = loc.1 { nokey.credential = fresh }
                     online = reply.onlineStatus
                     lastTalk = Date()
                     // imStateData 里标定过的两项优先，其余仍只信解析器给出的确定值
@@ -973,6 +1003,25 @@ struct RootView: View {
                     if let lat = parsed.latitude, let lng = parsed.longitude {
                         status.latitude = lat
                         status.longitude = lng
+                    }
+                    if let loc {
+                        let p = loc.0
+                        if p.ok, let la = p.wgsLatitude, let lo = p.wgsLongitude {
+                            status.latitude = la
+                            status.longitude = lo
+                            place = CarPlace(latitude: la,
+                                             longitude: lo,
+                                             gcjLatitude: p.gcjLatitude,
+                                             gcjLongitude: p.gcjLongitude,
+                                             address: p.address,
+                                             detailAddress: p.detailAddress,
+                                             speedKmh: p.speedKmh,
+                                             heading: p.heading,
+                                             updateTime: p.positionUpdateTime)
+                            recordSample("位置 \(String(format: "%.5f, %.5f", la, lo)) \(p.address ?? "")")
+                        } else if !p.ok {
+                            recordFailure(p.code, "位置 " + p.message)
+                        }
                     }
                     if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
                         nokey.credential.needsRelogin = true
@@ -997,4 +1046,24 @@ struct MapPin: Identifiable {
     let id = UUID()
     let coordinate: CLLocationCoordinate2D
     let tint: Color
+}
+
+/// 车辆最后一次上报的位置（/key/a/v1/vehicle/map/position）
+struct CarPlace {
+    let latitude: Double
+    let longitude: Double
+    let gcjLatitude: Double?
+    let gcjLongitude: Double?
+    let address: String?
+    let detailAddress: String?
+    let speedKmh: Double?
+    let heading: Double?
+    let updateTime: Double?
+
+    var placeTimeText: String {
+        guard let t = updateTime, t > 0 else { return "时间未知" }
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: t / 1000))
+    }
 }

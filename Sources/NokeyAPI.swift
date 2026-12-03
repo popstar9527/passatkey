@@ -156,6 +156,24 @@ struct NokeyReply {
         if let n = data?["pstateDataUpdateTime"] as? NSNumber { return n.doubleValue }
         return nil
     }
+
+    // MARK: - map/position 回包
+
+    var wgsLatitude: Double? { (data?["latitude"] as? NSNumber)?.doubleValue }
+    var wgsLongitude: Double? { (data?["longitude"] as? NSNumber)?.doubleValue }
+    var gcjLatitude: Double? { (data?["gcjLatitude"] as? NSNumber)?.doubleValue }
+    var gcjLongitude: Double? { (data?["gcjLongitude"] as? NSNumber)?.doubleValue }
+    var address: String? {
+        let s = data?["address"] as? String ?? ""
+        return s.isEmpty ? nil : s
+    }
+    var detailAddress: String? {
+        let s = data?["detailAddress"] as? String ?? ""
+        return s.isEmpty ? nil : s
+    }
+    var speedKmh: Double? { (data?["speed"] as? NSNumber)?.doubleValue }
+    var heading: Double? { (data?["angle"] as? NSNumber)?.doubleValue }
+    var positionUpdateTime: Double? { (data?["updateTime"] as? NSNumber)?.doubleValue }
 }
 
 enum NokeyError: LocalizedError {
@@ -352,6 +370,22 @@ final class NokeyClient {
 
     func vehicleState(_ cred: NokeyCredential) async throws -> NokeyReply {
         try await send(cred, path: "/vehicle/a/v2/getVehicleState", body: ["sn": cred.sn])
+    }
+
+    /// 车辆最后位置。接口挂在 key 前缀下（和蓝牙钥匙同一套），
+    /// 但只是普通 HTTP，返回 WGS84 + 高德坐标 + 地址。
+    func mapPosition(_ cred: NokeyCredential) async throws -> NokeyReply {
+        try await send(cred, path: "/key/a/v1/vehicle/map/position", body: ["sn": cred.sn])
+    }
+
+    /// 取位置；令牌过期先换一套再重试一次。
+    func mapPositionRenewing(_ cred: NokeyCredential) async throws -> (NokeyReply, NokeyCredential?) {
+        let first = try await mapPosition(cred)
+        guard !first.ok, Self.isAuthExpired(code: first.code, message: first.message) else {
+            return (first, nil)
+        }
+        let fresh = try await renew(cred)
+        return (try await mapPosition(fresh), fresh)
     }
 
     /// 列当前账号名下的车（这个接口不需要 sn，用来做登录后的默认选车）
