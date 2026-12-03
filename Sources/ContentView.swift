@@ -25,7 +25,7 @@ struct RootView: View {
     @State private var lastTalk: Date?
     @State private var vehicles: [VehicleSummary] = []
     @AppStorage("svw.passatkey.compact") private var compact = false
-    @AppStorage("svw.passatkey.showHero") private var showHero = false
+    @AppStorage("svw.passatkey.showHero") private var showHero = true
     @AppStorage("svw.passatkey.climateOn") private var climateOn = false
     @AppStorage("svw.passatkey.engineOn") private var engineOn = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
@@ -304,13 +304,11 @@ struct RootView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            CarModelView(doors: status.doors,
-                         windows: status.windows,
-                         locked: status.locked ?? true,
-                         paintHex: store.config.paintHex,
-                         rangeText: rangeText,
-                         distanceText: distanceText)
-                .frame(height: 300)
+            CarStatusView(doors: status.doors,
+                          windows: status.windows,
+                          locked: isLocked)
+                .frame(height: 232)
+                .padding(.top, 6)
 
             HStack(spacing: 18) {
                 heroMetric("续航", rangeText)
@@ -342,6 +340,22 @@ struct RootView: View {
             .buttonStyle(.plain)
             .padding(10)
         }
+        .overlay(alignment: .topLeading) {
+            Text(doorsLine)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(.white.opacity(0.62))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(10)
+        }
+    }
+
+    private var doorsLine: String {
+        var parts: [String] = [isLocked ? "已上锁" : "已解锁"]
+        parts.append(status.doors.anyOpen ? status.doors.summary : "车门全关")
+        if status.windows.openCount > 0 { parts.append(status.windows.summary) }
+        return parts.joined(separator: " · ")
     }
 
     private func heroMetric(_ cap: String, _ value: String) -> some View {
@@ -804,10 +818,22 @@ struct RootView: View {
         Task {
             do {
                 let reply = try await NokeyClient.shared.vehicleState(cred)
+                let parsed = VehicleStatusParser.parse(reply.raw)
                 await MainActor.run {
                     busy = nil
                     online = reply.onlineStatus
                     lastTalk = Date()
+                    // 只覆盖解析出来的字段：车况取不到时保留上一次操作留下的状态，
+                    // 免得把动画里的「已解锁」硬刷成「已上锁」。
+                    if let lk = parsed.locked { status.locked = lk }
+                    if parsed.doors.anyOpen { status.doors = parsed.doors }
+                    if parsed.windows.openCount > 0 { status.windows = parsed.windows }
+                    if let r = parsed.rangeKm { status.rangeKm = r }
+                    if let o = parsed.odometerKm { status.odometerKm = o }
+                    if let lat = parsed.latitude, let lng = parsed.longitude {
+                        status.latitude = lat
+                        status.longitude = lng
+                    }
                     if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
                         nokey.credential.needsRelogin = true
                     }

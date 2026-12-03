@@ -8,16 +8,13 @@ struct SettingsView: View {
     @State private var draft = EndpointConfig()
     @State private var cred = NokeyCredential()
     @State private var copied: String?
-    @AppStorage("svw.passatkey.orbitModel") private var useOrbitModel = false
-    @AppStorage("svw.passatkey.showHero") private var showHero = false
+    @AppStorage("svw.passatkey.showHero") private var showHero = true
     @AppStorage("svw.passatkey.compact") private var compactMode = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
-    @AppStorage("svw.passatkey.orbitStage") private var orbitStage = ""
     @AppStorage("svw.passatkey.bgRefresh") private var bgRefresh = true
     @AppStorage("svw.passatkey.bgLast") private var bgLast = 0.0
     @State private var pulling = false
     @State private var pullNote: String?
-    private let paintOptions = ["#0B0B0C", "#2A2E33", "#8C8F94", "#B9BEC4", "#123C63", "#6E1B1B", "#1E5A3C"]
 
     private var knownCount: Int { cred.commands.filter { !$0.value.isEmpty }.count }
 
@@ -77,24 +74,14 @@ struct SettingsView: View {
                     }
                 }
 
-                Section(header: Text("3D 车模"),
-                        footer: Text(orbitStage.isEmpty ? "默认就是 ID-Control 那台带关节的 Passat B8。关掉会退回保守的那套网格。" : "上次车模构建停在：\(orbitStage)")) {
+                Section(header: Text("车辆动画"),
+                        footer: Text("3D 车模整个下掉了，包体也小了一圈。现在首页这张是纯 SwiftUI 画的俯视车：锁上/解锁会闪一下灯并带一圈脉冲，四扇门按真实状态向外转开，车窗开了会亮窗。")) {
                     Toggle(isOn: $showHero) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("在主界面显示车模")
-                            Text("关掉后首页省掉那 300 点高度，直接进主控卡")
+                            Text("在主界面显示车辆动画")
+                            Text("关掉后首页省掉这块高度，直接进主控卡")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
-                        }
-                    }
-                    if showHero {
-                        Toggle(isOn: $useOrbitModel) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("带关节的 Passat B8")
-                                Text("27 万面、24 张贴图，四门、引擎盖、尾门各自转动")
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                            }
                         }
                     }
                 }
@@ -188,28 +175,6 @@ struct SettingsView: View {
                             .disableAutocorrection(true)
                         }
                     }
-                }
-
-                Section(header: Text("车模车衣"),
-                        footer: Text("选一个颜色，首页 3D 车模立刻换漆。")) {
-                    HStack(spacing: 12) {
-                        ForEach(paintOptions, id: \.self) { hex in
-                            Button {
-                                draft.paintHex = hex
-                            } label: {
-                                Circle()
-                                    .fill(Color(uiColor: UIColor(hex: hex) ?? .gray))
-                                    .frame(width: 30, height: 30)
-                                    .overlay(
-                                        Circle().stroke(Color.primary,
-                                                        lineWidth: draft.paintHex.uppercased() == hex ? 2 : 0)
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        Spacer()
-                    }
-                    .padding(.vertical, 4)
                 }
 
                 Section {
