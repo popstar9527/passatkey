@@ -37,6 +37,12 @@ struct RootView: View {
     @State private var samples: [String] = []
     /// 车辆位置（走 /key/a/v1/vehicle/map/position）
     @State private var place: CarPlace?
+    /// 钥匙分享
+    @State private var showShare = false
+    @State private var shareHours = 24
+    @State private var shareImage: UIImage?
+    @State private var shareBusy = false
+    @State private var shareNote: String?
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
@@ -189,6 +195,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
         .sheet(isPresented: $showBle) { NavigationView { BleKeyView() } }
+        .sheet(isPresented: $showShare) { shareSheet }
         .sheet(isPresented: $showLogin) {
             LoginView(nokey: nokey) { _, cars in
                 vehicles = cars
@@ -268,6 +275,7 @@ struct RootView: View {
 
                 controlCard
                 bluetoothCard
+                shareCard
                 if !compact {
                     statusGrid
                 }
@@ -498,42 +506,31 @@ struct RootView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 
-    /// 开/关成对的都做成一颗按钮：开着就显示「关」，关着就显示「开」，不常亮。
-    /// 一个格子放「开 / 关」两个小按钮。车端状态没解出来之前，靠点哪个就是哪个，
-    /// 不去猜当前是开还是关，也就不会出现「实际关了 App 说已开」这种事。
+    /// 一格一颗按钮，跟车辆上锁那颗一个逻辑：
+    /// 关着不亮，点一下开；开着整格高亮，再点一下关。
     private func switchCell(_ name: String, isOn: Bool?, symbol: String,
                             turnOn: CarAction, turnOff: CarAction) -> some View {
-        VStack(spacing: 7) {
-            HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 12, weight: .medium))
-                Text(name).font(.system(size: 12, weight: .medium))
-            }
-            .foregroundColor(.secondary)
-            HStack(spacing: 6) {
-                pill("开", action: turnOn, lit: isOn == true)
-                pill("关", action: turnOff, lit: isOn == false)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.tertiarySystemGroupedBackground)))
-    }
-
-    private func pill(_ title: String, action: CarAction, lit: Bool) -> some View {
+        let on = isOn == true
+        let action = on ? turnOff : turnOn
         let running = busy == action
         return Button { fire(action) } label: {
-            Group {
-                if running {
-                    ProgressView().scaleEffect(0.5)
-                } else {
-                    Text(title).font(.system(size: 13, weight: .semibold))
+            VStack(spacing: 7) {
+                Group {
+                    if running {
+                        ProgressView().scaleEffect(0.6)
+                    } else {
+                        Image(systemName: symbol).font(.system(size: 15, weight: .medium))
+                    }
                 }
+                .frame(height: 18)
+                Text(name).font(.system(size: 12, weight: .medium))
             }
-            .frame(width: 38, height: 26)
-            .foregroundColor(lit ? .white : .primary)
+            .foregroundColor(on ? .white : .primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 9)
-                    .fill(lit ? Color.accentColor : Color(.secondarySystemGroupedBackground))
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(on ? Color.accentColor : Color(.tertiarySystemGroupedBackground))
             )
         }
         .buttonStyle(.plain)
@@ -613,17 +610,186 @@ struct RootView: View {
         .buttonStyle(.plain)
     }
 
-    private var statusGrid: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                statusCell("门锁", (status.locked ?? true) ? "已锁" : "未锁",
-                           (status.locked ?? true) ? "lock.fill" : "lock.open.fill")
-                statusCell("车窗", windowSummary, "rectangle.split.3x1")
+    /// 钥匙分享：生成官方小程序的码，发给别人他自己就能控车
+    private var shareCard: some View {
+        Button { shareImage = nil; shareNote = nil; showShare = true } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle().fill(Color.orange.opacity(0.15)).frame(width: 42, height: 42)
+                    Image(systemName: "qrcode")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(.orange)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("钥匙分享")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.primary)
+                    Text("生一张小程序码，微信发给朋友自己开锁")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
             }
-            HStack(spacing: 10) {
-                statusCell("尾门", status.doors.trunk ? "已开" : "关闭", "car.rear")
-                statusCell("车辆", onlineText, "antenna.radiowaves.left.and.right")
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var shareSheet: some View {
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let img = shareImage {
+                        Image(uiImage: img)
+                            .resizable()
+                            .interpolation(.none)
+                            .scaledToFit()
+                            .frame(maxWidth: 250)
+                            .padding(14)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 18))
+                        Text("让对方用微信扫这张码，他就在官方小程序里控车了")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                        HStack(spacing: 10) {
+                            Button { saveShareImage() } label: {
+                                Label("存到相册", systemImage: "square.and.arrow.down")
+                                    .font(.footnote)
+                                    .frame(maxWidth: .infinity).frame(height: 44)
+                                    .background(Color(.secondarySystemGroupedBackground),
+                                                in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                            Button { sysShareImage() } label: {
+                                Label("发给微信", systemImage: "square.and.arrow.up")
+                                    .font(.footnote)
+                                    .frame(maxWidth: .infinity).frame(height: 44)
+                                    .background(Color(.secondarySystemGroupedBackground),
+                                                in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Button("重新生成") { shareImage = nil; shareNote = nil }
+                            .font(.footnote)
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("有效期").font(.footnote).foregroundColor(.secondary)
+                            HStack(spacing: 8) {
+                                ForEach([1, 6, 24, 72], id: \.self) { h in
+                                    Button { shareHours = h } label: {
+                                        Text(h == 72 ? "3 天" : "\(h) 小时")
+                                            .font(.footnote.weight(.medium))
+                                            .frame(maxWidth: .infinity).frame(height: 38)
+                                            .foregroundColor(shareHours == h ? .white : .primary)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 11)
+                                                    .fill(shareHours == h ? Color.accentColor
+                                                          : Color(.secondarySystemGroupedBackground))
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            Text("朋友拿到码后，这段时间内能解锁、上锁、看车况，到期自动失效。")
+                                .font(.caption2).foregroundColor(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+
+                        Button { generateShare() } label: {
+                            HStack {
+                                if shareBusy { ProgressView().tint(.white).scaleEffect(0.8) }
+                                Text(shareBusy ? "正在生成…" : "生成分享码")
+                                    .font(.system(size: 15, weight: .semibold))
+                            }
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .background(Capsule().fill(Color.accentColor))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(shareBusy || !nokey.credential.canControl)
+                        .opacity(nokey.credential.canControl ? 1 : 0.5)
+                    }
+
+                    if let note = shareNote {
+                        Text(note).font(.caption2).foregroundColor(.secondary)
+                    }
+                }
+                .padding(20)
             }
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .navigationTitle("钥匙分享")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { showShare = false }
+                }
+            }
+        }
+    }
+
+    private func generateShare() {
+        guard !shareBusy else { return }
+        let cred = nokey.credential
+        guard cred.canControl else { shareNote = "先登录再分享"; return }
+        shareBusy = true
+        shareNote = "正在向服务端要码…"
+        let hours = shareHours
+        Task {
+            do {
+                var c = cred
+                var role = try await NokeyClient.shared.roleId(c)
+                if role == nil, let fresh = try? await NokeyClient.shared.renew(c) {
+                    c = fresh
+                    role = try await NokeyClient.shared.roleId(fresh)
+                    await MainActor.run { nokey.credential = fresh }
+                }
+                guard let role else { throw NokeyError.server(0, "取不到这台车的 roleId") }
+                let now = Int64(Date().timeIntervalSince1970 * 1000)
+                let end = now + Int64(hours) * 3600 * 1000
+                let b64 = try await NokeyClient.shared.shareWxaCode(c, roleId: role, start: now, end: end)
+                let data = Data(base64Encoded: b64) ?? Data()
+                await MainActor.run {
+                    shareBusy = false
+                    if let img = UIImage(data: data) {
+                        shareImage = img
+                        shareNote = "有效期 \(hours) 小时，到期自动失效"
+                    } else {
+                        shareNote = "服务端给的码解不开"
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    shareBusy = false
+                    shareNote = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func saveShareImage() {
+        guard let img = shareImage else { return }
+        UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil)
+        shareNote = "已存到相册"
+    }
+
+    private func sysShareImage() {
+        guard let img = shareImage else { return }
+        let vc = UIActivityViewController(activityItems: [img], applicationActivities: nil)
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              var top = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else { return }
+        while let presented = top.presentedViewController { top = presented }
+        vc.popoverPresentationController?.sourceView = top.view
+        top.present(vc, animated: true)
+    }
+
+    private var statusGrid: some View {        VStack(spacing: 10) {
             if let p = place {
                 Button { tab = 1 } label: {
                     HStack(spacing: 10) {

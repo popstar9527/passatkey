@@ -388,6 +388,43 @@ final class NokeyClient {
         return (try await mapPosition(fresh), fresh)
     }
 
+    // MARK: - 钥匙分享
+
+    /// 这辆车能不能分享钥匙
+    func shareAvailable(_ cred: NokeyCredential) async throws -> Bool {
+        let r = try await send(cred, path: "/vehicle/a/v1/vehicle/isShareAvailable",
+                               body: ["sn": cred.sn])
+        return (r.data?["shareAvailable"] as? Bool) ?? false
+    }
+
+    /// 分享要用的 roleId，从车辆详情里取
+    func roleId(_ cred: NokeyCredential) async throws -> String? {
+        let r = try await send(cred, path: "/vehicle/a/v5/detail",
+                               body: ["sn": cred.sn, "version": "v5"])
+        return r.data?["roleId"] as? String
+    }
+
+    /// 生成微信小程序码：朋友扫码（或收图后用微信扫）就能在官方小程序里控车。
+    /// start / end 是毫秒时间戳。返回 JPEG 的 base64。
+    func shareWxaCode(_ cred: NokeyCredential, roleId: String,
+                      start: Int64, end: Int64) async throws -> String {
+        let r = try await send(cred, path: "/vehicle/a/v1/role/share/carkeyWxaCode",
+                               body: ["sn": cred.sn,
+                                      "roleId": roleId,
+                                      "startTime": String(start),
+                                      "endTime": String(end)])
+        guard r.ok, let b64 = r.data?["imageBase64"] as? String, !b64.isEmpty else {
+            throw NokeyError.server(r.code, r.message.isEmpty ? "服务端没给分享码" : r.message)
+        }
+        return b64
+    }
+
+    /// 已发出的分享记录
+    func shareList(_ cred: NokeyCredential) async throws -> [[String: Any]] {
+        let r = try await send(cred, path: "/vehicle/a/v1/shareList", body: ["sn": cred.sn])
+        return r.listData
+    }
+
     /// 列当前账号名下的车（这个接口不需要 sn，用来做登录后的默认选车）
     func vehicles(_ cred: NokeyCredential) async throws -> [VehicleSummary] {
         let reply = try await send(cred, path: "/vehicle/a/v7/list", body: [:])
