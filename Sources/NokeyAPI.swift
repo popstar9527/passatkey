@@ -429,11 +429,11 @@ final class NokeyClient {
         // 保留用户已经填过的指令编码（只在码表版本不落后时才保留）
         if let existing = UserDefaults.standard.data(forKey: "svw.passatkey.nokey.v2"),
            let old = try? JSONDecoder().decode(NokeyCredential.self, from: existing),
-           (old.commandsRevision ?? 1) >= NokeyCredential.currentCommandsRevision,
+           (old.commandsRevision ?? 1) >= NokeyStore.currentCommandsRevision,
            !old.commands.isEmpty {
             fresh.commands = old.commands
         }
-        fresh.commandsRevision = NokeyCredential.currentCommandsRevision
+        fresh.commandsRevision = NokeyStore.currentCommandsRevision
 
         let cars = try await vehicles(fresh)
         fresh.vehicles = cars
