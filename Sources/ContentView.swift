@@ -43,6 +43,10 @@ struct RootView: View {
     @State private var shareImage: UIImage?
     @State private var shareBusy = false
     @State private var shareNote: String?
+    /// 自动刷新：打开就刷一次，之后每 60 秒刷一次，回前台再刷一次
+    @State private var autoRefreshing = false
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("svw.passatkey.autoRefresh") private var autoRefresh = true
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
@@ -192,6 +196,14 @@ struct RootView: View {
             if autoSign, lastSignDay != Self.todayKey {
                 doSign()
             }
+            if autoRefresh { refreshState(silent: true) }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active, autoRefresh { refreshState(silent: true) }
+        }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+            guard autoRefresh, UIApplication.shared.applicationState == .active else { return }
+            refreshState(silent: true)
         }
         .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
         .sheet(isPresented: $showBle) { NavigationView { BleKeyView() } }
@@ -1137,10 +1149,17 @@ struct RootView: View {
         if samples.count > 12 { samples.removeFirst() }
     }
 
-    private func refreshState() {
-        guard busy == nil else { return }
-        guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
-        busy = .status
+    /// 查一次车况。silent = true 是自动刷新：不占按钮、不写执行记录、不污染采样卡。
+    private func refreshState(silent: Bool = false) {
+        if silent {
+            guard !autoRefreshing, busy == nil else { return }
+            guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
+            autoRefreshing = true
+        } else {
+            guard busy == nil else { return }
+            guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
+            busy = .status
+        }
         let cred = nokey.credential
         Task {
             do {
@@ -1151,6 +1170,7 @@ struct RootView: View {
                 let loc = try? await NokeyClient.shared.mapPositionRenewing(renewed ?? cred)
                 await MainActor.run {
                     busy = nil
+                    autoRefreshing = false
                     if let renewed { nokey.credential = renewed }
                     else if let loc, let fresh = loc.1 { nokey.credential = fresh }
                     online = reply.onlineStatus
@@ -1184,24 +1204,35 @@ struct RootView: View {
                                              speedKmh: p.speedKmh,
                                              heading: p.heading,
                                              updateTime: p.positionUpdateTime)
-                            recordSample("位置 \(String(format: "%.5f, %.5f", la, lo)) \(p.address ?? "")")
-                        } else if !p.ok {
+                            if !silent {
+                                recordSample("位置 \(String(format: "%.5f, %.5f", la, lo)) \(p.address ?? "")")
+                            }
+                        } else if !p.ok, !silent {
                             recordFailure(p.code, "位置 " + p.message)
                         }
                     }
                     if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
                         nokey.credential.needsRelogin = true
                     }
-                    if reply.ok { recordSample(reply.raw) } else { recordFailure(reply.code, reply.message) }
+                    if !silent {
+                        if reply.ok { recordSample(reply.raw) } else { recordFailure(reply.code, reply.message) }
+                    }
                 }
-                push(ApiResult(title: "查车况",
-                               status: reply.code,
-                               body: reply.ok
-                                   ? "在线状态 \(reply.onlineStatus ?? -1)，车窗与门锁的逐字节解析还在接"
-                                   : "\(reply.code) · \(reply.message)"))
+                if !silent {
+                    push(ApiResult(title: "查车况",
+                                   status: reply.code,
+                                   body: reply.ok
+                                       ? "在线状态 \(reply.onlineStatus ?? -1)，车窗与门锁的逐字节解析还在接"
+                                       : "\(reply.code) · \(reply.message)"))
+                }
             } catch {
-                await MainActor.run { busy = nil }
-                push(ApiResult(title: "查车况", status: 998, body: error.localizedDescription))
+                await MainActor.run {
+                    busy = nil
+                    autoRefreshing = false
+                }
+                if !silent {
+                    push(ApiResult(title: "查车况", status: 998, body: error.localizedDescription))
+                }
             }
         }
     }

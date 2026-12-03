@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.bgRefresh") private var bgRefresh = true
     @AppStorage("svw.passatkey.bgLast") private var bgLast = 0.0
+    @AppStorage("svw.passatkey.autoRefresh") private var autoRefresh = true
     @State private var pulling = false
     @State private var pullNote: String?
 
@@ -52,6 +53,14 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("每日自动签到")
                             Text("前台打开、后台唤醒都会补一次，当天只领一次")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $autoRefresh) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("前台自动刷新车况")
+                            Text("打开 App 刷一次，之后每 60 秒刷一次，切回前台再刷")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
