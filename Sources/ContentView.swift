@@ -45,6 +45,9 @@ struct RootView: View {
     @State private var acSetTemp: Double?
     /// 快速冷热正在跑哪一颗：0 制冷、1 制热。要连发三条，必须自己占一个状态位
     @State private var quickTask: Int?
+    /// 刚发完指令的这十几秒里，别让回读把按钮翻回去。
+    /// 远程启动要好几秒车才着火，2 秒就回读必然是熄火，按钮就会自己灭。
+    @State private var holdUntil: Date?
     /// 每次查到车况就把原始字节记一条，攒几条一比就能标定位序
     @State private var samples: [String] = []
     /// 车辆位置（走 /key/a/v1/vehicle/map/position）
@@ -513,7 +516,7 @@ struct RootView: View {
                           locked: isLocked)
                 .frame(width: 320, height: 320)
                 .rotationEffect(.degrees(90))
-                .frame(height: 108)
+                .frame(height: 132)
                 .padding(.top, 6)
 
         }
@@ -814,7 +817,7 @@ struct RootView: View {
         let running = quickTask == index
         // 亮不亮看车端真值：快速模式开着，而且当前设定温度落在这一侧
         let active = quickClimateOn == true && ((acSetTemp ?? 22) >= 29.5) != cool
-        return Button { fireQuick(cool: cool) } label: {
+        return Button { active ? fire(.climateOff) : fireQuick(cool: cool) } label: {
             VStack(spacing: 7) {
                 Group {
                     if running {
@@ -902,13 +905,14 @@ struct RootView: View {
                     quickClimateOn = true
                     acSetTemp = cool ? 15 : 30
                     Haptics.success()
+                    holdUntil = Date().addingTimeInterval(18)
                     push(ApiResult(title: title, status: 0,
                                    body: "已发 启动引擎 → 开空调 → 设 \(cool ? "15" : "30")℃，三条都被受理"))
                 }
             }
-            // 三条都收下也别自己作数，等车端真的翻过来再读一遍
+            // 三条都收下也别自己作数，等车真的着火、压缩机转起来再读
             if tip == nil {
-                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                try? await Task.sleep(nanoseconds: 12_000_000_000)
                 await MainActor.run { refreshState(silent: true) }
             }
         }
@@ -1646,6 +1650,7 @@ struct RootView: View {
                     if finalReply.ok {
                         lastError = nil
                         Haptics.success()
+                        holdUntil = Date().addingTimeInterval(14)
                         switch action {
                         case .unlock: status.locked = false
                         case .lock: status.locked = true
@@ -1653,7 +1658,7 @@ struct RootView: View {
                                                                       rearLeft: true, rearRight: true)
                         case .windowClose: status.windows = .closed
                         case .climateOn: climateOn = true
-                        case .climateOff: climateOn = false
+                        case .climateOff: climateOn = false; quickClimateOn = false
                         case .quickClimateOn: quickClimateOn = true
                         case .quickClimateOff: quickClimateOn = false
                         case .engineOn: engineOn = true
@@ -1674,7 +1679,10 @@ struct RootView: View {
                 // 受理不等于车已经动了。隔两秒半回读一次真值，
                 // 让按钮显示的是车端说的，不是我们猜的。
                 if finalReply.ok {
-                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    // 远程启动到车真的着火要好几秒，早点回读只会读到熄火
+                    let wait: UInt64 = (action == .engineOn || action == .engineOff)
+                        ? 8_000_000_000 : 5_000_000_000
+                    try? await Task.sleep(nanoseconds: wait)
                     await MainActor.run { refreshState(silent: true) }
                 }
             } catch {
@@ -1805,11 +1813,14 @@ struct RootView: View {
                     if let lk = im.locked { status.locked = lk }
                     if let lk = parsed.locked, im.locked == nil { status.locked = lk }
                     // 四个开关不再是「点完自己记着」，改成每次查车况都被车端真实状态覆盖
-                    if let v = im.engineOn { engineOn = v }
+                    let holding = holdUntil.map { $0 > Date() } ?? false
                     if let v = im.trunkOpen { trunkOpen = v }
-                    if let v = im.acOn { climateOn = v }
-                    if let v = im.quickClimate { quickClimateOn = v }
-                    if let t = im.acLeftTemp { acSetTemp = t }
+                    if !holding {
+                        if let v = im.engineOn { engineOn = v }
+                        if let v = im.acOn { climateOn = v }
+                        if let v = im.quickClimate { quickClimateOn = v }
+                        if let t = im.acLeftTemp { acSetTemp = t }
+                    }
                     if let t = parsed.insideTemp { status.insideTemp = t }
                     if let t = parsed.outsideTemp { status.outsideTemp = t }
                     if let v = parsed.voltage { status.voltage = v }

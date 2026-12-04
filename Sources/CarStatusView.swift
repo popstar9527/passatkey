@@ -65,7 +65,7 @@ struct CarStatusView: View {
             let h = geo.size.height
             // 车身按实车俯视比例画：帕萨特 4.94 x 1.84，约 2.7 : 1。
             // 画完整体转 90° 横过来摆，所以这里的「高」是车长、「宽」是车宽。
-            let bodyW = min(w * 0.32, 132)
+            let bodyW = min(w * 0.40, 150)
             let bodyH = min(h * 0.86, 360)
 
             ZStack {
@@ -241,6 +241,8 @@ struct CarStatusView: View {
                 .foregroundColor(.white.opacity(0.94))
         }
         .animation(.easeInOut(duration: 0.25), value: locked)
+        // 整台车为了横着摆转了 90°，锁徽标得转回来，不然是把锁躺倒着放
+        .rotationEffect(.degrees(-90))
     }
 
     // MARK: 动效
