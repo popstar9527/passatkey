@@ -207,6 +207,7 @@ struct RootView: View {
                 doSign()
             }
             if autoRefresh { refreshState(silent: true) }
+            applyCachedState()
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active, autoRefresh { refreshState(silent: true) }
@@ -1671,6 +1672,22 @@ struct RootView: View {
                 push(ApiResult(title: action.title, status: 998, body: error.localizedDescription))
             }
         }
+    }
+
+    /// 后台那一趟存下来的最后一次车况，先把界面摆上，
+    /// 等真正的请求回来再覆盖。切回前台不至于先盯几秒空卡片。
+    private func applyCachedState() {
+        guard let raw = UserDefaults.standard.string(forKey: "svw.passatkey.lastState"),
+              !raw.isEmpty else { return }
+        let parsed = VehicleStatusParser.parse(raw)
+        if status.odometerKm == nil { status = parsed }
+        let im = readIM(raw)
+        if let lk = im.locked { status.locked = lk }
+        if let v = im.engineOn { engineOn = v }
+        if let v = im.trunkOpen { trunkOpen = v }
+        if let v = im.acOn { climateOn = v }
+        if let v = im.quickClimate { quickClimateOn = v }
+        if let t = im.acLeftTemp { acSetTemp = t }
     }
 
     /// 把一次车况的原始字节记成一行，方便逐位对比

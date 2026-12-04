@@ -41,7 +41,7 @@ enum Background {
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    /// 后台只干两件事：核对车况、当天没签就补签。
+    /// 后台只干三件事：读一次车况并落一条采样、令牌过期顺手换掉、当天没签就补签。
     static func run(_ task: BGAppRefreshTask) {
         schedule()
 
@@ -50,8 +50,24 @@ enum Background {
             guard cred.canControl else { return false }
 
             var ok = false
-            if let reply = try? await NokeyClient.shared.vehicleState(cred) {
-                if reply.ok { ok = true }
+            // 用会自愈的那个接口：后台跑起来没人看着，令牌过期也得自己换，
+            // 不然这一趟白跑，采样就断了。
+            if let (reply, renewed) = try? await NokeyClient.shared.vehicleStateRenewing(cred) {
+                if let renewed {
+                    await MainActor.run { NokeyStore.shared.credential = renewed }
+                }
+                if reply.ok {
+                    ok = true
+                    let parsed = VehicleStatusParser.parse(reply.raw)
+                    let km = parsed.odometerKm
+                    let oil = parsed.oilL
+                    // 切到后台这段时间的里程，就靠这一条条采样凑出来
+                    await MainActor.run { TripStore.shared.record(km: km, oil: oil) }
+                    // 顺手存一份原始回复，前台一打开就有数，不用等第一次请求回来
+                    UserDefaults.standard.set(reply.raw, forKey: "svw.passatkey.lastState")
+                    UserDefaults.standard.set(Date().timeIntervalSince1970,
+                                              forKey: "svw.passatkey.lastStateAt")
+                }
                 if NokeyClient.isAuthExpired(code: reply.code, message: reply.message) {
                     UserDefaults.standard.set(Date().timeIntervalSince1970,
                                               forKey: "svw.passatkey.bgLast")
