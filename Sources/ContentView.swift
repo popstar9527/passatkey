@@ -60,6 +60,8 @@ struct RootView: View {
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.lastSignDay") private var lastSignDay = ""
     @State private var signing = false
+    /// 最近一条指令失败的原因，直接摆在控制卡下面，不用去翻记录
+    @State private var lastError: String?
     @State private var sign: SignStatus?
     @State private var signNote: String?
 
@@ -506,6 +508,7 @@ struct RootView: View {
         place = nil
         online = nil
         lastTalk = nil
+        lastError = nil
         tab = 0
     }
 
@@ -746,34 +749,16 @@ struct RootView: View {
                         .foregroundColor(.secondary)
                 }
                 Spacer(minLength: 8)
-                Button { fire(lockAction) } label: {
+                if status.locked == nil {
+                    // 状态没拿到时不知道下一步该上锁还是解锁，干脆两颗都给，
+                    // 免得默认按「已锁」处理，人想解锁结果发了一次上锁。
                     HStack(spacing: 8) {
-                        if busy == lockAction {
-                            ProgressView().tint(.white).scaleEffect(0.8)
-                        } else {
-                            Image(systemName: lockAction.symbol)
-                                .font(.system(size: 17, weight: .semibold))
-                        }
-                        Text(lockAction.title)
-                            .font(.system(size: 15, weight: .semibold))
+                        lockCapsule(.unlock, width: 88)
+                        lockCapsule(.lock, width: 88)
                     }
-                    .foregroundColor(.white)
-                    .frame(width: 116, height: 48)
-                    .background(
-                        Capsule().fill(
-                            LinearGradient(colors: isLocked
-                                           ? [Color(red: 0.17, green: 0.46, blue: 0.98),
-                                              Color(red: 0.08, green: 0.30, blue: 0.84)]
-                                           : [Color(red: 0.22, green: 0.24, blue: 0.28),
-                                              Color(red: 0.11, green: 0.12, blue: 0.14)],
-                                           startPoint: .topLeading,
-                                           endPoint: .bottomTrailing))
-                    )
-                    .shadow(color: (isLocked ? Color.blue : Color.black).opacity(0.20), radius: 9, y: 4)
+                } else {
+                    lockCapsule(lockAction, width: 116)
                 }
-                .buttonStyle(.plain)
-                .disabled(busy != nil || !nokey.credential.canControl)
-                .opacity(nokey.credential.canControl ? 1 : 0.45)
             }
             .padding(16)
 
@@ -800,6 +785,42 @@ struct RootView: View {
             .padding(12)
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .bottomLeading) {
+            if let lastError {
+                Text(lastError)
+                    .font(.system(size: 10))
+                    .foregroundColor(.red)
+                    .lineLimit(2)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 4)
+            }
+        }
+    }
+
+    /// 锁车那颗胶囊，解锁蓝、上锁深灰
+    private func lockCapsule(_ action: CarAction, width: CGFloat) -> some View {
+        let colors: [Color] = action == .unlock
+            ? [Color(red: 0.17, green: 0.46, blue: 0.98), Color(red: 0.08, green: 0.30, blue: 0.84)]
+            : [Color(red: 0.22, green: 0.24, blue: 0.28), Color(red: 0.11, green: 0.12, blue: 0.14)]
+        return Button { fire(action) } label: {
+            HStack(spacing: 6) {
+                if busy == action {
+                    ProgressView().tint(.white).scaleEffect(0.75)
+                } else {
+                    Image(systemName: action.symbol).font(.system(size: 15, weight: .semibold))
+                }
+                Text(action.title).font(.system(size: 14, weight: .semibold))
+            }
+            .foregroundColor(.white)
+            .frame(width: width, height: 48)
+            .background(Capsule().fill(LinearGradient(colors: colors,
+                                                      startPoint: .topLeading,
+                                                      endPoint: .bottomTrailing)))
+            .shadow(color: colors[0].opacity(0.20), radius: 9, y: 4)
+        }
+        .buttonStyle(.plain)
+        .disabled(busy != nil || !nokey.credential.canControl)
+        .opacity(nokey.credential.canControl ? 1 : 0.45)
     }
 
     /// 一格一颗按钮，跟车辆上锁那颗一个逻辑：
@@ -1508,6 +1529,7 @@ struct RootView: View {
             return
         }
         if (cred.commands[action.rawValue] ?? "").isEmpty {
+            lastError = "\(action.title) 没发出：这条指令的编码是空的"
             push(ApiResult(title: action.title, status: 999,
                            body: "这条指令的编码还没确认。抓一次官方 App 的同名操作，把 commandValue 填进设置页即可。"))
             return
@@ -1530,14 +1552,28 @@ struct RootView: View {
                     if !finalReply.ok, NokeyClient.isAuthExpired(code: finalReply.code, message: finalReply.message) {
                         nokey.credential.needsRelogin = true
                     }
-                    switch action {
-                    case .unlock: status.locked = false
-                    case .lock: status.locked = true
-                    case .windowOpen: status.windows = WindowState(frontLeft: true, frontRight: true,
-                                                                  rearLeft: true, rearRight: true)
-                    case .windowClose: status.windows = .closed
-                    // 车端状态没解出来，发完不擅自改显示，只留「服务器已受理」的记录
-                    default: break
+                    // 只有服务器真受理了才改显示。以前失败也改，一次失败之后
+                    // 锁态就被翻反了，按钮跟着一直唱反调。
+                    if finalReply.ok {
+                        lastError = nil
+                        switch action {
+                        case .unlock: status.locked = false
+                        case .lock: status.locked = true
+                        case .windowOpen: status.windows = WindowState(frontLeft: true, frontRight: true,
+                                                                      rearLeft: true, rearRight: true)
+                        case .windowClose: status.windows = .closed
+                        case .climateOn: climateOn = true
+                        case .climateOff: climateOn = false
+                        case .quickClimateOn: quickClimateOn = true
+                        case .quickClimateOff: quickClimateOn = false
+                        case .engineOn: engineOn = true
+                        case .engineOff: engineOn = false
+                        case .trunkOpen: trunkOpen = true
+                        case .trunkClose: trunkOpen = false
+                        default: break
+                        }
+                    } else {
+                        lastError = "\(action.title) 失败 · \(finalReply.code) \(finalReply.message)"
                     }
                 }
                 push(ApiResult(title: action.title,
@@ -1545,7 +1581,10 @@ struct RootView: View {
                                body: finalReply.ok ? "服务器已受理（\(finalReply.message)）"
                                                    : "\(finalReply.code) · \(finalReply.message)"))
             } catch {
-                await MainActor.run { busy = nil }
+                await MainActor.run {
+                    busy = nil
+                    lastError = "\(action.title) 失败 · \(error.localizedDescription)"
+                }
                 push(ApiResult(title: action.title, status: 998, body: error.localizedDescription))
             }
         }
