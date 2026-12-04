@@ -43,6 +43,8 @@ struct RootView: View {
     @State private var quickClimateOn: Bool?
     /// 左区设定温度，只用来判「这一下是制冷还是制热」
     @State private var acSetTemp: Double?
+    /// 快速冷热正在跑哪一颗：0 制冷、1 制热。要连发三条，必须自己占一个状态位
+    @State private var quickTask: Int?
     /// 每次查到车况就把原始字节记一条，攒几条一比就能标定位序
     @State private var samples: [String] = []
     /// 车辆位置（走 /key/a/v1/vehicle/map/position）
@@ -754,8 +756,8 @@ struct RootView: View {
             HStack(spacing: 10) {
                 switchCell("空调", isOn: climateOn, symbol: "snowflake",
                            turnOn: .climateOn, turnOff: .climateOff)
-                switchCell(quickClimateTitle, isOn: quickClimateOn, symbol: quickClimateSymbol,
-                           turnOn: .quickClimateOn, turnOff: .quickClimateOff)
+                quickCell("快速制冷", symbol: "thermometer.snowflake", cool: true, index: 0)
+                quickCell("快速制热", symbol: "flame", cool: false, index: 1)
                 findCell()
             }
             .padding(12)
@@ -801,18 +803,101 @@ struct RootView: View {
 
     /// 一格一颗按钮，跟车辆上锁那颗一个逻辑：
     /// 关着不亮，点一下开；开着整格高亮，再点一下关。
-    /// 冷热在车端就是同一颗键：开空调后按住低温出快速制冷、按住高温出快速制热，
-    /// 服务端也只给了 ac_quick_cool_hot 一条，我们发的 BwEB 正是它。
-    /// 所以这里不另起按钮，标题跟着当前设定温度走——按下去是冷风还是热风，一眼能看见。
-    private var quickClimateTitle: String {
-        guard let t = acSetTemp else { return "快速冷热" }
-        if t >= 29.5 { return "快速制热" }
-        if t <= 19 { return "快速制冷" }
-        return "快速冷热"
+    /// 冷热在车端不是一条指令。2026-12-04 抓官方 App 的 HAR 看得很清楚，
+    /// 点一次「快速升温」发三条：startEngine(CAEB) → openAirConditioner(BQEB)
+    /// → regularTemperature(BwE8)，BwE8 解码是 07 01 3C，0x3C=60，即 30℃。
+    /// 也就是说温度 = 第三字节 × 0.5，所以冷热全靠最后这条的温度值分。
+    private func quickCell(_ name: String, symbol: String, cool: Bool, index: Int) -> some View {
+        let running = quickTask == index
+        // 亮不亮看车端真值：快速模式开着，而且当前设定温度落在这一侧
+        let active = quickClimateOn == true && ((acSetTemp ?? 22) >= 29.5) != cool
+        return Button { fireQuick(cool: cool) } label: {
+            VStack(spacing: 7) {
+                Group {
+                    if running {
+                        ProgressView().scaleEffect(0.6)
+                    } else {
+                        Image(systemName: symbol).font(.system(size: 15, weight: .medium))
+                    }
+                }
+                .frame(height: 18)
+                Text(name).font(.system(size: 11, weight: .medium))
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .foregroundColor(active ? .white : .primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(active ? Color.accentColor : Color(.tertiarySystemGroupedBackground))
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(busy != nil || quickTask != nil)
     }
 
-    private var quickClimateSymbol: String {
-        (acSetTemp ?? 0) >= 29.5 ? "flame" : "thermometer.snowflake"
+    /// 快速冷热：照官方顺序发三条，中间留 0.7 秒给车端消化
+    private func fireQuick(cool: Bool) {
+        let cred = nokey.credential
+        guard busy == nil, quickTask == nil else { return }
+        if !cred.canControl {
+            showLogin = true
+            lastError = "还没登录，先把账号验一遍"
+            return
+        }
+        quickTask = cool ? 0 : 1
+        lastError = nil
+        // 制冷 0x1E = 15℃，制热 0x3C = 30℃；官方快速升温用的就是 30，不是 35.5
+        let temp = cool ? "BwEe" : "BwE8"
+        let steps: [(String, String)] = [
+            ("startEngine", "CAEB"),
+            ("openAirConditioner", "BQEB"),
+            ("regularTemperature", temp)
+        ]
+        Task {
+            var cur = cred
+            var failed: String?
+            var done = 0
+            for (name, value) in steps {
+                do {
+                    var reply = try await NokeyClient.shared.remoteCmdRaw(cur, name: name, value: value)
+                    // 令牌过期就静默换一套再补发
+                    if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message),
+                       let fresh = try? await NokeyClient.shared.renew(cur) {
+                        cur = fresh
+                        await MainActor.run { nokey.credential = fresh }
+                        reply = try await NokeyClient.shared.remoteCmdRaw(fresh, name: name, value: value)
+                    }
+                    if !reply.ok {
+                        failed = "\(name) \(reply.code) \(reply.message)"
+                        break
+                    }
+                    done += 1
+                } catch {
+                    failed = "\(name) \(error.localizedDescription)"
+                    break
+                }
+                try? await Task.sleep(nanoseconds: 700_000_000)
+            }
+            let tip = failed
+            let finished = done
+            await MainActor.run {
+                quickTask = nil
+                let title = cool ? "快速制冷" : "快速制热"
+                if let tip {
+                    lastError = "\(title)没走完 · \(tip)"
+                    push(ApiResult(title: title, status: 998, body: "走到第 \(finished + 1) 条失败：\(tip)"))
+                } else {
+                    lastTalk = Date()
+                    engineOn = true
+                    climateOn = true
+                    quickClimateOn = true
+                    acSetTemp = cool ? 15 : 30
+                    push(ApiResult(title: title, status: 0,
+                                   body: "已发 启动引擎 → 开空调 → 设 \(cool ? "15" : "30")℃，三条都被受理"))
+                }
+            }
+        }
     }
 
     private func switchCell(_ name: String, isOn: Bool?, symbol: String,

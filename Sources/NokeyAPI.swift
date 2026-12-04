@@ -368,6 +368,17 @@ final class NokeyClient {
                                      "sn": cred.sn])
     }
 
+    /// 直接按服务端命令名发一条，绕过本地动作表。
+    /// 2026-12-04 抓官方 App 得知：快速升温不是一条指令，而是
+    /// startEngine → openAirConditioner → regularTemperature(设温度)，
+    /// 温度值 = ℃ × 2 写在 0x07 域第三字节，所以必须能临时指定值。
+    func remoteCmdRaw(_ cred: NokeyCredential, name: String, value: String) async throws -> NokeyReply {
+        try await send(cred, path: "/key/a/v1/vehicle/remoteCmd",
+                       body: ["commandName": name,
+                              "commandValue": value,
+                              "sn": cred.sn])
+    }
+
     func vehicleState(_ cred: NokeyCredential) async throws -> NokeyReply {
         try await send(cred, path: "/vehicle/a/v2/getVehicleState", body: ["sn": cred.sn])
     }
