@@ -511,7 +511,9 @@ struct RootView: View {
             CarStatusView(doors: status.doors,
                           windows: status.windows,
                           locked: isLocked)
-                .frame(height: 232)
+                .frame(width: 320, height: 320)
+                .rotationEffect(.degrees(90))
+                .frame(height: 108)
                 .padding(.top, 6)
 
         }
@@ -682,7 +684,7 @@ struct RootView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(busy != nil)
+        .disabled(busy != nil || quickTask != nil)
     }
 
     private var loginBanner: some View {
@@ -798,7 +800,7 @@ struct RootView: View {
             .shadow(color: colors[0].opacity(0.20), radius: 9, y: 4)
         }
         .buttonStyle(.plain)
-        .disabled(busy != nil || !nokey.credential.canControl)
+        .disabled(busy != nil || quickTask != nil || !nokey.credential.canControl)
         .opacity(nokey.credential.canControl ? 1 : 0.45)
     }
 
@@ -839,6 +841,7 @@ struct RootView: View {
 
     /// 快速冷热：照官方顺序发三条，中间留 0.7 秒给车端消化
     private func fireQuick(cool: Bool) {
+        Haptics.tap()
         let cred = nokey.credential
         guard busy == nil, quickTask == nil else { return }
         if !cred.canControl {
@@ -878,7 +881,10 @@ struct RootView: View {
                     failed = "\(name) \(error.localizedDescription)"
                     break
                 }
-                try? await Task.sleep(nanoseconds: 700_000_000)
+                // 官方那次三条的时间戳是 29.0 → 36.4 → 37.8，引擎到空调隔了 7 秒多。
+                // 一是引擎真要点着火，二是这么密的同号指令车端会丢。这里跟着放慢。
+                let wait: UInt64 = done == 1 ? 5_000_000_000 : 1_500_000_000
+                try? await Task.sleep(nanoseconds: wait)
             }
             let tip = failed
             let finished = done
@@ -887,6 +893,7 @@ struct RootView: View {
                 let title = cool ? "快速制冷" : "快速制热"
                 if let tip {
                     lastError = "\(title)没走完 · \(tip)"
+                    Haptics.failure()
                     push(ApiResult(title: title, status: 998, body: "走到第 \(finished + 1) 条失败：\(tip)"))
                 } else {
                     lastTalk = Date()
@@ -894,6 +901,7 @@ struct RootView: View {
                     climateOn = true
                     quickClimateOn = true
                     acSetTemp = cool ? 15 : 30
+                    Haptics.success()
                     push(ApiResult(title: title, status: 0,
                                    body: "已发 启动引擎 → 开空调 → 设 \(cool ? "15" : "30")℃，三条都被受理"))
                 }
@@ -931,7 +939,7 @@ struct RootView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(busy != nil)
+        .disabled(busy != nil || quickTask != nil)
     }
 
     /// 尾门是手动的：只能远程开，关必须人下去按。
@@ -962,7 +970,7 @@ struct RootView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(busy != nil || open)
+        .disabled(busy != nil || quickTask != nil || open)
     }
 
     private func actionCell(_ action: CarAction) -> some View {
@@ -982,7 +990,7 @@ struct RootView: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(Color(.tertiarySystemGroupedBackground)))
         }
         .buttonStyle(.plain)
-        .disabled(busy != nil)
+        .disabled(busy != nil || quickTask != nil)
     }
 
     private static func shortTitle(_ action: CarAction) -> String {
@@ -1266,7 +1274,7 @@ struct RootView: View {
                         Text(busy == .status ? "取数中" : "刷新车况").font(.caption)
                     }
                 }
-                .disabled(busy != nil)
+                .disabled(busy != nil || quickTask != nil)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -1419,7 +1427,7 @@ struct RootView: View {
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
-                .disabled(busy != nil)
+                .disabled(busy != nil || quickTask != nil)
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -1589,12 +1597,15 @@ struct RootView: View {
     }
 
     private func fire(_ action: CarAction) {
+        Haptics.tap()
         let cred = nokey.credential
         if action == .status {
             refreshState()
             return
         }
-        guard busy == nil else { return }
+        // 快速冷热要连发三条，中途绝不能插进别的指令，
+        // 否则引擎那条会跟快速模式的温度撞在一起发出去，车端只认走了一半
+        guard busy == nil, quickTask == nil else { return }
         if !cred.canControl {
             if cred.isReady {
                 nokey.credential.needsRelogin = true
@@ -1634,6 +1645,7 @@ struct RootView: View {
                     // 锁态就被翻反了，按钮跟着一直唱反调。
                     if finalReply.ok {
                         lastError = nil
+                        Haptics.success()
                         switch action {
                         case .unlock: status.locked = false
                         case .lock: status.locked = true
@@ -1652,6 +1664,7 @@ struct RootView: View {
                         }
                     } else {
                         lastError = "\(action.title) 失败 · \(finalReply.code) \(finalReply.message)"
+                        Haptics.failure()
                     }
                 }
                 push(ApiResult(title: action.title,
@@ -1668,6 +1681,7 @@ struct RootView: View {
                 await MainActor.run {
                     busy = nil
                     lastError = "\(action.title) 失败 · \(error.localizedDescription)"
+                    Haptics.failure()
                 }
                 push(ApiResult(title: action.title, status: 998, body: error.localizedDescription))
             }
@@ -1763,11 +1777,12 @@ struct RootView: View {
     /// 查一次车况。silent = true 是自动刷新：不占按钮、不写执行记录、不污染采样卡。
     private func refreshState(silent: Bool = false) {
         if silent {
-            guard !autoRefreshing, busy == nil else { return }
+            // 快速冷热正在串三条的时候不要插读请求，回执会跟写指令混在一起
+            guard !autoRefreshing, busy == nil, quickTask == nil else { return }
             guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
             autoRefreshing = true
         } else {
-            guard busy == nil else { return }
+            guard busy == nil, quickTask == nil else { return }
             guard nokey.credential.canControl, !nokey.credential.sn.isEmpty else { return }
             busy = .status
         }
