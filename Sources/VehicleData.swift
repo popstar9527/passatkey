@@ -13,6 +13,10 @@ struct VehicleStatus {
     var longitude: Double?
     var doors: DoorState = .closed
     var windows: WindowState = .closed
+    /// 下面几项来自 pstateData 实测标定（2026-12-04 与官方 App 逐项核对一致）
+    var insideTemp: Double?
+    var outsideTemp: Double?
+    var voltage: Double?
 
     var coordinate: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
@@ -61,6 +65,10 @@ enum VehicleStatusParser {
                     | (UInt32(bytes[13]) << 8) | UInt32(bytes[14])
                 if mile > 0, mile < 2_000_000 { status.odometerKm = Double(mile) }
                 if bytes[10] > 0, bytes[10] <= 120 { status.oilL = Double(bytes[10]) }
+                // [7] 车内 [8] 车外（x*0.5 度），[9] 电瓶电压（x*0.1 V）
+                if bytes[7] > 0, bytes[7] < 200 { status.insideTemp = Double(bytes[7]) * 0.5 }
+                if bytes[8] > 0, bytes[8] < 200 { status.outsideTemp = Double(bytes[8]) * 0.5 }
+                if bytes[9] > 80, bytes[9] < 160 { status.voltage = Double(bytes[9]) * 0.1 }
             }
         }
         if let lat = firstNumber(in: root, keys: latKeys), let lng = firstNumber(in: root, keys: lngKeys) {

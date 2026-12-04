@@ -73,6 +73,8 @@ struct RootView: View {
     private var heroMetrics: [(String, String)] {
         var out: [(String, String)] = []
         if let liters = status.oilL { out.append(("油量", "\(Int(liters.rounded())) L")) }
+        if let t = status.insideTemp { out.append(("车内", String(format: "%.0f℃", t))) }
+        if let v = status.voltage { out.append(("电瓶", String(format: "%.1fV", v))) }
         if let km = status.odometerKm { out.append(("里程", "\(Int(km.rounded())) km")) }
         if distanceText != "—" { out.append(("距你", distanceText)) }
         return out
@@ -740,8 +742,7 @@ struct RootView: View {
             HStack(spacing: 10) {
                 switchCell("车窗", isOn: status.windows.openCount > 0, symbol: "rectangle.split.3x1",
                            turnOn: .windowOpen, turnOff: .windowClose)
-                switchCell("尾门", isOn: trunkOpen, symbol: "shippingbox",
-                           turnOn: .trunkOpen, turnOff: .trunkClose)
+                openOnlyCell("尾门", isOpen: trunkOpen, symbol: "shippingbox", action: .trunkOpen)
                 switchCell("引擎", isOn: engineOn, symbol: "engine.combustion",
                            turnOn: .engineOn, turnOff: .engineOff)
             }
@@ -799,8 +800,7 @@ struct RootView: View {
     /// 一格一颗按钮，跟车辆上锁那颗一个逻辑：
     /// 关着不亮，点一下开；开着整格高亮，再点一下关。
     private func switchCell(_ name: String, isOn: Bool?, symbol: String,
-                            turnOn: CarAction, turnOff: CarAction) -> some View {
-        let on = isOn == true
+                            turnOn: CarAction, turnOff: CarAction) -> some View {        let on = isOn == true
         let action = on ? turnOff : turnOn
         let running = busy == action
         return Button { fire(action) } label: {
@@ -825,6 +825,37 @@ struct RootView: View {
         }
         .buttonStyle(.plain)
         .disabled(busy != nil)
+    }
+
+    /// 尾门是手动的：只能远程开，关必须人下去按。
+    /// 所以这里只给一颗「尾门」，不做开关切换，开着就置灰 ——
+    /// 免得点了「关」车不动，人还以为关上了。
+    private func openOnlyCell(_ name: String, isOpen: Bool?, symbol: String,
+                              action: CarAction) -> some View {
+        let open = isOpen == true
+        let running = busy == action
+        return Button { fire(action) } label: {
+            VStack(spacing: 7) {
+                Group {
+                    if running {
+                        ProgressView().scaleEffect(0.6)
+                    } else {
+                        Image(systemName: symbol).font(.system(size: 15, weight: .medium))
+                    }
+                }
+                .frame(height: 18)
+                Text(open ? "\(name)已开" : name).font(.system(size: 12, weight: .medium))
+            }
+            .foregroundColor(open ? .white : .primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(open ? Color.accentColor : Color(.tertiarySystemGroupedBackground))
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(busy != nil || open)
     }
 
     private func actionCell(_ action: CarAction) -> some View {
@@ -1546,23 +1577,47 @@ struct RootView: View {
         if samples.count > 12 { samples.removeFirst() }
     }
 
-    /// 从 imStateData 里读锁和车窗。布局是 21:09–21:10 六组实测对出来的：
-    /// 16 字节 = ff 00 0d 00 帧头 + 4 字节时间戳 + 8 字节状态。
-    /// 状态第 5 字节（下标 13）闭锁是 0x30、解锁是 0x20；
-    /// 状态第 0 字节（下标 8）全是 00，只有降下驾驶窗那次变成 0x06。
-    /// 门开那次两行完全一样，说明门状态没随这次上报，所以门先不判。
-    private func readIM(_ raw: String) -> (locked: Bool?, windowOpen: Bool?) {
+    /// imStateData 16 字节实测标定（2026-12-04，五个真实动作逐帧对照）：
+    ///   [6]         终端序号，一直递增，不是状态，必须跳过
+    ///   [8] & 0x03  引擎：0x03 运转 / 0x00 熄火（远程启动也会变 0x03）
+    ///   [8] & 0x40  尾门开
+    ///   [9] & 0x20  A/C 压缩机开（快速制热不置这一位，物理上讲得通）
+    ///   [9] & 0x40  快速冷热模式
+    ///   [10] [11]   左/右设定温度 x0.5；0x1e=15℃ 打到最低，0x47=35.5℃ 打到最高
+    ///   [13]        0x30 上锁 / 0x20 未锁
+    /// 车窗那一位至今没标定。旧的「[8] 非 0 就算有窗开」是错的——怠速时 [8] 恒为 0x03，
+    /// 会导致一上车就显示四窗全开，已去掉，宁可不说也不说错。
+    private struct IMState {
+        var locked: Bool?
+        var engineOn: Bool?
+        var trunkOpen: Bool?
+        var acOn: Bool?
+        var quickClimate: Bool?
+        var acLeftTemp: Double?
+        var acRightTemp: Double?
+    }
+
+    private func readIM(_ raw: String) -> IMState {
+        var out = IMState()
         guard let obj = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
               let d = obj["data"] as? [String: Any],
               let b64 = d["imStateData"] as? String,
-              let bytes = Data(base64Encoded: b64), bytes.count >= 16 else {
-            return (nil, nil)
+              let bytes = Data(base64Encoded: b64), bytes.count >= 14 else {
+            return out
         }
         let b = [UInt8](bytes)
-        var locked: Bool?
-        if b[13] == 0x30 { locked = true } else if b[13] == 0x20 { locked = false }
-        let windowOpen = b[8] != 0
-        return (locked, windowOpen)
+        if b[13] == 0x30 { out.locked = true } else if b[13] == 0x20 { out.locked = false }
+        switch b[8] & 0x03 {
+        case 0x03: out.engineOn = true
+        case 0x00: out.engineOn = false
+        default: break
+        }
+        out.trunkOpen = (b[8] & 0x40) != 0
+        out.acOn = (b[9] & 0x20) != 0
+        out.quickClimate = (b[9] & 0x40) != 0
+        if b[10] > 0 { out.acLeftTemp = Double(b[10]) * 0.5 }
+        if b[11] > 0 { out.acRightTemp = Double(b[11]) * 0.5 }
+        return out
     }
 
     /// 查失败也记一行，免得界面上什么都不出现，看不出卡在哪
@@ -1599,14 +1654,17 @@ struct RootView: View {
                     else if let loc, let fresh = loc.1 { nokey.credential = fresh }
                     online = reply.onlineStatus
                     lastTalk = Date()
-                    // imStateData 里标定过的两项优先，其余仍只信解析器给出的确定值
+                    // imStateData 里标定过的项优先，其余仍只信解析器给出的确定值
                     if let lk = im.locked { status.locked = lk }
                     if let lk = parsed.locked, im.locked == nil { status.locked = lk }
-                    if let wo = im.windowOpen {
-                        status.windows = wo
-                            ? WindowState(frontLeft: true, frontRight: true, rearLeft: true, rearRight: true)
-                            : .closed
-                    }
+                    // 四个开关不再是「点完自己记着」，改成每次查车况都被车端真实状态覆盖
+                    if let v = im.engineOn { engineOn = v }
+                    if let v = im.trunkOpen { trunkOpen = v }
+                    if let v = im.acOn { climateOn = v }
+                    if let v = im.quickClimate { quickClimateOn = v }
+                    if let t = parsed.insideTemp { status.insideTemp = t }
+                    if let t = parsed.outsideTemp { status.outsideTemp = t }
+                    if let v = parsed.voltage { status.voltage = v }
                     if parsed.doors.anyOpen { status.doors = parsed.doors }
                     if let r = parsed.rangeKm { status.rangeKm = r }
                     if let o = parsed.odometerKm { status.odometerKm = o }
