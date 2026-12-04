@@ -573,6 +573,7 @@ struct RootView: View {
     }
 
 
+    private var doorsLine: String {
         var parts: [String] = [isLocked ? "已上锁" : "已解锁"]
         parts.append(status.doors.anyOpen ? status.doors.summary : "车门全关")
         if status.windows.openCount > 0 { parts.append(status.windows.summary) }
