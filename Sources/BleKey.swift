@@ -25,9 +25,11 @@ struct BleDevice: Identifiable, Equatable {
     }
 }
 
-/// 蓝牙钥匙的第一步：把车周围的 BLE 情况摸清楚
+/// 蓝牙诊断：把车周围的 BLE 情况摸清楚
 /// —— 扫广播、连上去、把服务与特征全列出来、把通知数据按 hex 记下来。
-/// 数字钥匙的认证与开锁要按车这边真实的 GATT 结构接，所以先把这套探针做出来。
+/// 实测结论（2026-12-04 抓包）：车端数字钥匙用 FFF0/FFF1 写、FFF0/FFF2 通知，
+/// 认证后的控车帧由安全芯片参与的密钥加密封装，每帧随机 IV，备份里取不到密钥。
+/// 所以这里只做「看」，不承担开锁，也不再对外叫数字钥匙。
 final class BleKey: NSObject, ObservableObject {
     static let shared = BleKey()
 
@@ -334,11 +336,8 @@ extension BleKey: CBPeripheralDelegate {
 
 struct BleKeyView: View {
     @ObservedObject private var ble = BleKey.shared
-    @ObservedObject private var store = NokeyStore.shared
     @State private var hexInput = ""
     @State private var copied = false
-    @State private var loadingKey = false
-    @State private var keyRaw: String?
     @State private var onlyKey = true
 
     private var listed: [BleDevice] {
@@ -348,7 +347,7 @@ struct BleKeyView: View {
     var body: some View {
         List {
             Section(header: Text("蓝牙"),
-                    footer: Text("站在车旁、钥匙带在身上再扫。数字钥匙的广播一般带 VW / KEY 字样，或者挂着 FFF0、FFF1、FFE0 这类厂商自定义服务，用上面的筛选挑出来，点「连信号最强的」连上。连上后会自动订阅全部通知、把可读特征读一遍，日志里就是这台车的真实 GATT 结构。")) {
+                    footer: Text("站在车旁再扫。车端钥匙设备的广播名字一般是 iKey + 车架号后 5 位，或者挂着 FFF0、FFF1、FFF2 这类厂商自定义服务，用下面的筛选挑出来，点「连信号最强的」连上。连上后会自动订阅全部通知、把可读特征读一遍，日志里就是这台车真实的 GATT 结构。\n\n注意：这里只读不写。控车一律走联网指令，蓝牙这条不参与开锁。")) {
                 HStack {
                     Text(ble.stateText)
                         .font(.subheadline)
@@ -374,26 +373,7 @@ struct BleKeyView: View {
                             .disabled(ble.devices.isEmpty)
                     }
                 }
-                Toggle("只看疑似钥匙设备", isOn: $onlyKey)
-            }
-
-            Section(header: Text("钥匙数据"),
-                    footer: Text("点一下会先从车辆详情里取 keyId（就是 pkd，不用抓包），再看服务端有没有把你的钥匙包生成出来，最后顺手记下车机的蓝牙 MAC。钥匙包没生成时下载一定失败，那不是这里写错了。")) {
-                Button {
-                    pullKey()
-                } label: {
-                    HStack {
-                        Text("拉一次钥匙数据")
-                        Spacer()
-                        if loadingKey { ProgressView() }
-                    }
-                }
-                .disabled(loadingKey)
-                if let keyRaw {
-                    Text(keyRaw)
-                        .font(.system(.caption2, design: .monospaced))
-                        .textSelection(.enabled)
-                }
+                Toggle("只看疑似车端设备", isOn: $onlyKey)
             }
 
             if !ble.devices.isEmpty {
@@ -470,7 +450,7 @@ struct BleKeyView: View {
                 }
             }
         }
-        .navigationTitle("蓝牙钥匙")
+        .navigationTitle("蓝牙诊断")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { ble.prepare() }
     }
@@ -479,56 +459,5 @@ struct BleKeyView: View {
         if rssi > -60 { return .green }
         if rssi > -80 { return .orange }
         return .secondary
-    }
-
-    /// pkd 就是车辆详情里的 keyId，不用抓包。先从 detail 取出来，再带着它去要钥匙包。
-    private func pullKey() {
-        let cred = store.credential
-        guard cred.isReady else {
-            keyRaw = "还没登录，先去登录一次。"
-            return
-        }
-        loadingKey = true
-        Task {
-            do {
-                var lines: [String] = []
-                let detail = try await NokeyClient.shared.send(cred, path: "/vehicle/a/v5/detail",
-                                                               body: ["sn": cred.sn, "version": "v5"])
-                let d = (try? JSONSerialization.jsonObject(with: Data(detail.raw.utf8))) as? [String: Any]
-                let data = (d?["data"] as? [String: Any]) ?? [:]
-                let pkd = data["keyId"] as? String ?? ""
-                let keyStatus = (data["keyStatus"] as? NSNumber)?.intValue
-                let mac = data["macAddress"] as? String ?? ""
-                let hasPkg = data["keyGenerateDetail"] != nil && !(data["keyGenerateDetail"] is NSNull)
-                lines.append("钥匙包 pkd：\(pkd.isEmpty ? "详情里没有" : pkd)")
-                lines.append("钥匙状态：\(keyStatus.map { "\($0)" } ?? "未知")\(keyStatus == 1 ? "（已激活）" : "")")
-                lines.append("钥匙数据：\(hasPkg ? "服务端已生成" : "服务端还没生成")")
-                lines.append("车机蓝牙 MAC：\(mac.isEmpty ? "未下发" : mac)")
-
-                if pkd.isEmpty {
-                    lines.append("")
-                    lines.append("详情里拿不到 pkd，得先用官方 App 把钥匙包开出来。")
-                } else {
-                    let reply = try await NokeyClient.shared.send(cred, path: "/key/a/v1/key/download",
-                                                                  body: ["sn": cred.sn, "pkd": pkd])
-                    lines.append("")
-                    lines.append("下载钥匙包：code \(reply.code)  \(reply.message)")
-                    if reply.code == 11100010 {
-                        lines.append("钥匙包还没在服务端生成好（keyGenerateDetail 为空），"
-                                     + "这一步只能等官方 App 里那把钥匙真正下发。")
-                    }
-                    lines.append(reply.raw)
-                }
-                await MainActor.run {
-                    keyRaw = lines.joined(separator: "\n")
-                    loadingKey = false
-                }
-            } catch {
-                await MainActor.run {
-                    keyRaw = error.localizedDescription
-                    loadingKey = false
-                }
-            }
-        }
     }
 }

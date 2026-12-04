@@ -894,7 +894,7 @@ struct RootView: View {
         }
     }
 
-    /// 蓝牙钥匙：主界面就能看到连没连上，点进去扫车、看 GATT。
+    /// 蓝牙诊断：主界面能看到连没连上，点进去扫车、看 GATT。只看不写，不参与开锁。
     private var bluetoothCard: some View {
         Button { showBle = true } label: {
             HStack(spacing: 12) {
@@ -902,12 +902,12 @@ struct RootView: View {
                     Circle()
                         .fill(bleConnected ? Color.green.opacity(0.14) : Color(.tertiarySystemGroupedBackground))
                         .frame(width: 42, height: 42)
-                    Image(systemName: "key.fill")
+                    Image(systemName: "antenna.radiowaves.left.and.right")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(bleConnected ? .green : .secondary)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("蓝牙钥匙")
+                    Text("蓝牙诊断")
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.primary)
                     Text(bleStatusText)
