@@ -11,6 +11,18 @@ struct BleDevice: Identifiable, Equatable {
     var lastSeen: Date
 
     var displayName: String { name.isEmpty ? "（无名设备）" : name }
+
+    /// 车上的数字钥匙一般是这几个厂商自定义服务里的一个，名字也常带品牌或 KEY
+    var isLikelyKey: Bool {
+        let n = name.uppercased()
+        let nameHit = ["VW", "VOLKSWAGEN", "大众", "SVW", "PASSAT", "KEY", "DIGITAL", "CAR", "BLE"]
+            .contains { n.contains($0) }
+        let svcHit = advertised.contains { tag in
+            ["FFF0", "FFF1", "FFF2", "FFE0", "FFE1", "FEF5", "FE03", "FD4A", "1815", "180F"]
+                .contains { tag.hasPrefix($0) }
+        }
+        return nameHit || svcHit
+    }
 }
 
 /// 蓝牙钥匙的第一步：把车周围的 BLE 情况摸清楚
@@ -76,6 +88,17 @@ final class BleKey: NSObject, ObservableObject {
         central?.stopScan()
         scanning = false
         note("停止扫描，共 \(devices.count) 台")
+    }
+
+    /// 一把梭：按信号强度连最像车的那台
+    func connectStrongest() {
+        let pool = devices.filter { $0.isLikelyKey }
+        guard let best = (pool.isEmpty ? devices.first : pool.first) else {
+            note("没扫到设备，先点开始扫描")
+            return
+        }
+        note("选信号最强的：\(best.displayName)  \(best.rssi) dBm")
+        connect(best)
     }
 
     func connect(_ device: BleDevice) {
@@ -274,6 +297,10 @@ extension BleKey: CBPeripheralDelegate {
             if c.properties.contains(.notify) || c.properties.contains(.indicate) {
                 peripheral.setNotifyValue(true, for: c)
             }
+            // 可读的先读一遍：钥匙包的版本号、状态一般就藏在这些静态值里
+            if c.properties.contains(.read) {
+                peripheral.readValue(for: c)
+            }
         }
     }
 
@@ -312,11 +339,16 @@ struct BleKeyView: View {
     @State private var copied = false
     @State private var loadingKey = false
     @State private var keyRaw: String?
+    @State private var onlyKey = true
+
+    private var listed: [BleDevice] {
+        onlyKey ? ble.devices.filter { $0.isLikelyKey } : ble.devices
+    }
 
     var body: some View {
         List {
             Section(header: Text("蓝牙"),
-                    footer: Text("先站在车旁边扫一次。有名字的设备基本就是车，点进去把服务和特征列出来，再复制日志发我，我按真实结构接数字钥匙的认证与开锁。")) {
+                    footer: Text("站在车旁、钥匙带在身上再扫。数字钥匙的广播一般带 VW / KEY 字样，或者挂着 FFF0、FFF1、FFE0 这类厂商自定义服务，用上面的筛选挑出来，点「连信号最强的」连上。连上后会自动订阅全部通知、把可读特征读一遍，日志里就是这台车的真实 GATT 结构。")) {
                 HStack {
                     Text(ble.stateText)
                         .font(.subheadline)
@@ -336,8 +368,13 @@ struct BleKeyView: View {
                     if ble.connectedID != nil {
                         Button("断开", role: .destructive) { ble.disconnect() }
                             .buttonStyle(.bordered)
+                    } else {
+                        Button("连信号最强的") { ble.connectStrongest() }
+                            .buttonStyle(.bordered)
+                            .disabled(ble.devices.isEmpty)
                     }
                 }
+                Toggle("只看疑似钥匙设备", isOn: $onlyKey)
             }
 
             Section(header: Text("钥匙数据"),
@@ -360,8 +397,8 @@ struct BleKeyView: View {
             }
 
             if !ble.devices.isEmpty {
-                Section(header: Text("附近设备（\(ble.devices.count)）")) {
-                    ForEach(ble.devices) { d in
+                Section(header: Text("附近设备（\(listed.count)/\(ble.devices.count)）")) {
+                    ForEach(listed) { d in
                         Button {
                             ble.connect(d)
                         } label: {

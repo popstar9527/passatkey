@@ -21,6 +21,9 @@ struct RootView: View {
     @State private var showPlace = false
     @State private var renaming = false
     @State private var draftName = ""
+    /// 自定义头像：存到 Application Support 里的 avatar.jpg
+    @State private var avatar: UIImage?
+    @State private var showAvatarPicker = false
     @AppStorage("svw.passatkey.carName") private var carName = ""
     @ObservedObject private var trips = TripStore.shared
     @State private var tripRange: TripRange = .day
@@ -214,6 +217,7 @@ struct RootView: View {
         .tint(Color(red: 0.14, green: 0.42, blue: 0.94))
         .onAppear {
             locator.requestPermission()
+            loadAvatar()
             loadSign()
             if autoSign, lastSignDay != Self.todayKey {
                 doSign()
@@ -242,6 +246,9 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showPlace) { placeSheet }
+        .sheet(isPresented: $showAvatarPicker) {
+            AvatarPicker { img in saveAvatar(img) }
+        }
         .sheet(isPresented: $showLogin) {
             LoginView(nokey: nokey) { _, cars in
                 vehicles = cars
@@ -351,17 +358,38 @@ struct RootView: View {
                         Label("登录", systemImage: "person.crop.circle.badge.plus")
                     }
                 }
+                Divider()
+                Button {
+                    // Menu 收起后再弹相册，不然两个弹层会打架
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showAvatarPicker = true }
+                } label: {
+                    Label("设置头像", systemImage: "photo.on.rectangle")
+                }
+                if avatar != nil {
+                    Button(role: .destructive) { clearAvatar() } label: {
+                        Label("清除头像", systemImage: "trash")
+                    }
+                }
             } label: {
                 ZStack {
-                    Circle()
-                        .fill(nokey.credential.canControl
-                              ? Color.accentColor.opacity(0.14)
-                              : Color(.tertiarySystemGroupedBackground))
-                        .frame(width: 32, height: 32)
-                    Image(systemName: nokey.credential.canControl
-                          ? "person.fill.checkmark" : "person.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(nokey.credential.canControl ? .accentColor : .secondary)
+                    if let avatar {
+                        Image(uiImage: avatar)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 32, height: 32)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+                    } else {
+                        Circle()
+                            .fill(nokey.credential.canControl
+                                  ? Color.accentColor.opacity(0.14)
+                                  : Color(.tertiarySystemGroupedBackground))
+                            .frame(width: 32, height: 32)
+                        Image(systemName: nokey.credential.canControl
+                              ? "person.fill.checkmark" : "person.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(nokey.credential.canControl ? .accentColor : .secondary)
+                    }
                 }
             }
 
@@ -417,6 +445,53 @@ struct RootView: View {
         } message: {
             Text("只改这个 App 里的显示名，不影响车机")
         }
+    }
+
+    // MARK: - 头像
+
+    private static var avatarURL: URL {
+        let fm = FileManager.default
+        var dir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if !fm.fileExists(atPath: dir.path) {
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        return dir.appendingPathComponent("avatar.jpg")
+    }
+
+    private func loadAvatar() {
+        guard let img = UIImage(contentsOfFile: Self.avatarURL.path) else { return }
+        avatar = img
+    }
+
+    /// 缩到 300×300 再存 JPEG，头像用不着原图，省空间也省内存
+    private func saveAvatar(_ image: UIImage) {
+        let side: CGFloat = 300
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+        let square = renderer.image { _ in
+            Self.squareCrop(image).draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        if let data = square.jpegData(compressionQuality: 0.9) {
+            try? data.write(to: Self.avatarURL, options: .atomic)
+        }
+        avatar = square
+    }
+
+    /// 居中裁成正方形
+    private static func squareCrop(_ image: UIImage) -> UIImage {
+        guard let cg = image.cgImage else { return image }
+        let w = CGFloat(cg.width)
+        let h = CGFloat(cg.height)
+        let edge = min(w, h)
+        let rect = CGRect(x: (w - edge) / 2, y: (h - edge) / 2, width: edge, height: edge)
+        guard let cropped = cg.cropping(to: rect) else { return image }
+        return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
+    }
+
+    private func clearAvatar() {
+        try? FileManager.default.removeItem(at: Self.avatarURL)
+        avatar = nil
     }
 
     /// 退出账号：清掉令牌和车号，保留指令编码与机型，下一次登录不用重填

@@ -47,6 +47,8 @@
 	<string>用于计算车辆离你多远，只在本机计算，不会上传位置数据</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>用于计算车辆离你多远，只在本机计算，不会上传位置数据</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>从相册选一张图作为左上角的头像，图片只存在本机</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>把钥匙分享的小程序码存进相册，方便用微信发给朋友</string>
 	<key>UIFileSharingEnabled</key>
