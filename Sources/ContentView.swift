@@ -41,6 +41,8 @@ struct RootView: View {
     @State private var engineOn: Bool?
     @State private var trunkOpen: Bool?
     @State private var quickClimateOn: Bool?
+    /// 左区设定温度，只用来判「这一下是制冷还是制热」
+    @State private var acSetTemp: Double?
     /// 每次查到车况就把原始字节记一条，攒几条一比就能标定位序
     @State private var samples: [String] = []
     /// 车辆位置（走 /key/a/v1/vehicle/map/position）
@@ -752,7 +754,7 @@ struct RootView: View {
             HStack(spacing: 10) {
                 switchCell("空调", isOn: climateOn, symbol: "snowflake",
                            turnOn: .climateOn, turnOff: .climateOff)
-                switchCell("快速制冷", isOn: quickClimateOn, symbol: "thermometer.snowflake",
+                switchCell(quickClimateTitle, isOn: quickClimateOn, symbol: quickClimateSymbol,
                            turnOn: .quickClimateOn, turnOff: .quickClimateOff)
                 findCell()
             }
@@ -799,6 +801,20 @@ struct RootView: View {
 
     /// 一格一颗按钮，跟车辆上锁那颗一个逻辑：
     /// 关着不亮，点一下开；开着整格高亮，再点一下关。
+    /// 冷热在车端就是同一颗键：开空调后按住低温出快速制冷、按住高温出快速制热，
+    /// 服务端也只给了 ac_quick_cool_hot 一条，我们发的 BwEB 正是它。
+    /// 所以这里不另起按钮，标题跟着当前设定温度走——按下去是冷风还是热风，一眼能看见。
+    private var quickClimateTitle: String {
+        guard let t = acSetTemp else { return "快速冷热" }
+        if t >= 29.5 { return "快速制热" }
+        if t <= 19 { return "快速制冷" }
+        return "快速冷热"
+    }
+
+    private var quickClimateSymbol: String {
+        (acSetTemp ?? 0) >= 29.5 ? "flame" : "thermometer.snowflake"
+    }
+
     private func switchCell(_ name: String, isOn: Bool?, symbol: String,
                             turnOn: CarAction, turnOff: CarAction) -> some View {        let on = isOn == true
         let action = on ? turnOff : turnOn
@@ -1662,6 +1678,7 @@ struct RootView: View {
                     if let v = im.trunkOpen { trunkOpen = v }
                     if let v = im.acOn { climateOn = v }
                     if let v = im.quickClimate { quickClimateOn = v }
+                    if let t = im.acLeftTemp { acSetTemp = t }
                     if let t = parsed.insideTemp { status.insideTemp = t }
                     if let t = parsed.outsideTemp { status.outsideTemp = t }
                     if let v = parsed.voltage { status.voltage = v }
