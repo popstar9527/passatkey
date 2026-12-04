@@ -7,7 +7,6 @@ struct RootView: View {
     @StateObject private var store = ConfigStore()
     @StateObject private var nokey: NokeyStore
     @StateObject private var locator = LocationService()
-    @ObservedObject private var ble = BleKey.shared
 
     /// 允许外部把同一个 NokeyStore 传进来，避免壳界面和原生界面各存一份凭据。
     init(nokey: NokeyStore? = nil) {
@@ -16,7 +15,6 @@ struct RootView: View {
 
     @State private var showSettings = false
     @State private var showLogin = false
-    @State private var showBle = false
     @State private var showLog = false
     @State private var showPlace = false
     @State private var renaming = false
@@ -70,28 +68,6 @@ struct RootView: View {
 
     /// 主按钮永远显示「下一步能做的事」：锁着就显示解锁，开着就显示闭锁
     private var lockAction: CarAction { isLocked ? .unlock : .lock }
-
-    private var bleConnected: Bool { ble.connectedID != nil }
-
-    private var bleStatusText: String {
-        if let name = ble.connectedName, ble.connectedID != nil {
-            return "已连接 · \(name)"
-        }
-        switch ble.state {
-        case .poweredOff: return "蓝牙没开，去系统设置里打开"
-        case .unauthorized: return "没有蓝牙权限"
-        case .unsupported: return "这台设备不支持蓝牙"
-        default: break
-        }
-        if ble.scanning { return "正在扫描附近设备…" }
-        return "未连接，点进来扫一次"
-    }
-
-    private var bleTint: Color {
-        if bleConnected { return .green }
-        if ble.scanning { return .orange }
-        return .secondary
-    }
 
     /// 只显示真正拿得到值的指标，没数据的整格不出现（续航暂无可用数据源）
     private var heroMetrics: [(String, String)] {
@@ -239,7 +215,6 @@ struct RootView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showLog = true }
             })
         }
-        .sheet(isPresented: $showBle) { NavigationView { BleKeyView() } }
         .sheet(isPresented: $showShare) { shareSheet }
         .sheet(isPresented: $showLog) {
             LogView(items: log, samples: samples) {
@@ -331,7 +306,6 @@ struct RootView: View {
                 }
 
                 controlCard
-                bluetoothCard
                 shareCard
                 if !compact {
                     placeCards
@@ -662,7 +636,6 @@ struct RootView: View {
         .frame(height: 84)
     }
 
-
     private var doorsLine: String {
         var parts: [String] = [isLocked ? "已上锁" : "已解锁"]
         parts.append(status.doors.anyOpen ? status.doors.summary : "车门全关")
@@ -892,39 +865,6 @@ struct RootView: View {
         case .quickClimateOff: return "停快速"
         default:           return action.title
         }
-    }
-
-    /// 蓝牙诊断：主界面能看到连没连上，点进去扫车、看 GATT。只看不写，不参与开锁。
-    private var bluetoothCard: some View {
-        Button { showBle = true } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(bleConnected ? Color.green.opacity(0.14) : Color(.tertiarySystemGroupedBackground))
-                        .frame(width: 42, height: 42)
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(bleConnected ? .green : .secondary)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("蓝牙诊断")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.primary)
-                    Text(bleStatusText)
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 6)
-                Circle().fill(bleTint).frame(width: 8, height: 8)
-                Image(systemName: "chevron.right")
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-            }
-            .padding(14)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        }
-        .buttonStyle(.plain)
     }
 
     /// 钥匙分享：生成官方小程序的码，发给别人他自己就能控车
