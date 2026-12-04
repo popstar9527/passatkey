@@ -98,10 +98,22 @@ struct RootView: View {
     }
 
     private var distanceText: String {
-        guard let car = status.coordinate, let me = locator.location else { return "—" }
-        let meters = CLLocation(latitude: car.latitude, longitude: car.longitude).distance(from: me)
+        guard let car = carWGS, let me = locator.location else { return "—" }
+        let meters = car.distance(from: me)
         if meters < 1000 { return String(format: "%.0f m", meters) }
         return String(format: "%.1f km", meters / 1000)
+    }
+
+    /// 车的 WGS84 坐标。地图上画的是 GCJ-02，算距离得用同一套 WGS84 才准。
+    private var carWGS: CLLocation? {
+        if let p = place, p.latitude != 0 || p.longitude != 0 {
+            return CLLocation(latitude: p.latitude, longitude: p.longitude)
+        }
+        if let c = status.coordinate {
+            let w = Geo.gcjToWgs(c.latitude, c.longitude)
+            return CLLocation(latitude: w.latitude, longitude: w.longitude)
+        }
+        return nil
     }
 
     private var onlineText: String {
@@ -558,7 +570,7 @@ struct RootView: View {
                     Text(distanceText)
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(.primary)
-                    Text(status.coordinate == nil ? "还没取到坐标" : "点一下打开地图")
+                    Text(status.coordinate == nil ? "还没取到坐标" : "点一下打开高德")
                         .font(.system(size: 10))
                         .foregroundColor(.secondary)
                 }
@@ -1208,11 +1220,11 @@ struct RootView: View {
                             Button("允许定位") { locator.requestPermission() }.font(.footnote)
                         }
                         if status.coordinate != nil {
-                            Button { openInMaps() } label: {
-                                Label("在地图里看", systemImage: "map.fill").font(.footnote)
+                            Button { openInAmap() } label: {
+                                Label("高德看车", systemImage: "map.fill").font(.footnote)
                             }
                             Button { navigateToCar() } label: {
-                                Label("导航到车", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                                Label("高德导航", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                                     .font(.footnote)
                             }
                         }
@@ -1270,7 +1282,10 @@ struct RootView: View {
 
     private var coordinateText: String {
         guard let car = status.coordinate else { return "还没取到坐标，点下面「刷新车况」" }
-        return String(format: "WGS84  %.5f, %.5f", car.latitude, car.longitude)
+        var s = String(format: "GCJ-02  %.5f, %.5f", car.latitude, car.longitude)
+        let g = Geo.gcjToWgs(car.latitude, car.longitude)
+        s += String(format: "\nWGS84   %.5f, %.5f", g.latitude, g.longitude)
+        return s
     }
 
     private var locatorNote: String {
@@ -1325,17 +1340,32 @@ struct RootView: View {
 
     // MARK: - 动作
 
-    private func openInMaps() {
+    /// 优先唤起高德 App，没装就落到高德网页版（页面里还能再唤起）
+    private func openInAmap() {
         guard let car = status.coordinate else { return }
-        let url = URL(string: "http://maps.apple.com/?ll=\(car.latitude),\(car.longitude)&q=%E8%BD%A6%E4%BD%8D")
-        if let url { UIApplication.shared.open(url) }
+        let name = place?.address ?? "车辆位置"
+        if let url = Geo.amapView(lat: car.latitude, lng: car.longitude, name: name),
+           UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+            return
+        }
+        if let web = Geo.amapWebView(lat: car.latitude, lng: car.longitude, name: name) {
+            UIApplication.shared.open(web)
+        }
     }
 
     /// 直接给一条以车为终点的驾车路线
     private func navigateToCar() {
         guard let car = status.coordinate else { return }
-        let url = URL(string: "http://maps.apple.com/?daddr=\(car.latitude),\(car.longitude)&dirflg=d")
-        if let url { UIApplication.shared.open(url) }
+        let name = place?.address ?? "车辆位置"
+        if let url = Geo.amapRoute(lat: car.latitude, lng: car.longitude, name: name),
+           UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+            return
+        }
+        if let web = Geo.amapWebRoute(lat: car.latitude, lng: car.longitude, name: name) {
+            UIApplication.shared.open(web)
+        }
     }
 
     /// 小地图：蓝点是车，绿点是你自己
@@ -1370,7 +1400,9 @@ struct RootView: View {
                               tint: .blue))
         }
         if let me = locator.location {
-            out.append(MapPin(coordinate: me.coordinate, tint: .green))
+            // 手机定位是 WGS84，底图是 GCJ-02，不转的话两个点会错开几百米
+            out.append(MapPin(coordinate: Geo.wgsToGcj(me.coordinate.latitude, me.coordinate.longitude),
+                              tint: .green))
         }
         return out
     }
@@ -1536,12 +1568,21 @@ struct RootView: View {
                     if let loc {
                         let p = loc.0
                         if p.ok, let la = p.wgsLatitude, let lo = p.wgsLongitude {
-                            status.latitude = la
-                            status.longitude = lo
+                            // 国内底图是 GCJ-02：接口给了就用，没给就本地换算，
+                            // 不然直接拿 WGS84 画上去会整体偏几百米。
+                            let g: CLLocationCoordinate2D
+                            if let gla = p.gcjLatitude, let glo = p.gcjLongitude,
+                               (gla != 0 || glo != 0) {
+                                g = CLLocationCoordinate2D(latitude: gla, longitude: glo)
+                            } else {
+                                g = Geo.wgsToGcj(la, lo)
+                            }
+                            status.latitude = g.latitude
+                            status.longitude = g.longitude
                             place = CarPlace(latitude: la,
                                              longitude: lo,
-                                             gcjLatitude: p.gcjLatitude,
-                                             gcjLongitude: p.gcjLongitude,
+                                             gcjLatitude: g.latitude,
+                                             gcjLongitude: g.longitude,
                                              address: p.address,
                                              detailAddress: p.detailAddress,
                                              speedKmh: p.speedKmh,
