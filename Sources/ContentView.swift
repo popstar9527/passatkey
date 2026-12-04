@@ -897,6 +897,11 @@ struct RootView: View {
                                    body: "已发 启动引擎 → 开空调 → 设 \(cool ? "15" : "30")℃，三条都被受理"))
                 }
             }
+            // 三条都收下也别自己作数，等车端真的翻过来再读一遍
+            if tip == nil {
+                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                await MainActor.run { refreshState(silent: true) }
+            }
         }
     }
 
@@ -1652,6 +1657,12 @@ struct RootView: View {
                                status: finalReply.code,
                                body: finalReply.ok ? "服务器已受理（\(finalReply.message)）"
                                                    : "\(finalReply.code) · \(finalReply.message)"))
+                // 受理不等于车已经动了。隔两秒半回读一次真值，
+                // 让按钮显示的是车端说的，不是我们猜的。
+                if finalReply.ok {
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    await MainActor.run { refreshState(silent: true) }
+                }
             } catch {
                 await MainActor.run {
                     busy = nil
@@ -1714,7 +1725,10 @@ struct RootView: View {
         default: break
         }
         out.trunkOpen = (b[8] & 0x40) != 0
-        out.acOn = (b[9] & 0x20) != 0
+        // 空调在转 = 压缩机位或快速位任意一个亮。
+        // 只认 0x20 会漏掉快速制热：制热不走压缩机，实测 [9]=0x47 只有 0x40，
+        // 那种情况下空调明明是开的，按钮却是灭的。
+        out.acOn = (b[9] & 0x60) != 0
         out.quickClimate = (b[9] & 0x40) != 0
         if b[10] > 0 { out.acLeftTemp = Double(b[10]) * 0.5 }
         if b[11] > 0 { out.acRightTemp = Double(b[11]) * 0.5 }
