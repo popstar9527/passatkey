@@ -4,9 +4,11 @@ import UIKit
 struct SettingsView: View {
     @ObservedObject var store: ConfigStore
     @ObservedObject var nokey: NokeyStore
+    var onOpenLog: () -> Void = {}
     @Environment(\.presentationMode) private var presentationMode
     @State private var draft = EndpointConfig()
     @State private var cred = NokeyCredential()
+    @State private var showAdvanced = false
     @State private var copied: String?
     @AppStorage("svw.passatkey.showHero") private var showHero = true
     @AppStorage("svw.passatkey.compact") private var compactMode = false
@@ -27,18 +29,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("数字钥匙"),
-                        footer: Text("车上的数字钥匙走蓝牙，账号里「银基数字钥匙」这项服务已经是开通状态。这里先把 BLE 部分接上：扫到车、把服务与特征列出来、把通知数据按 hex 记下来，拿到真实结构之后再补认证与开锁。")) {
-                    NavigationLink(destination: BleKeyView()) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("蓝牙钥匙")
-                            Text("扫描附近设备、列出服务与特征")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-
                 Section(header: Text("后台"),
                         footer: Text("何时唤醒由 iOS 按你的使用习惯决定，不保证准点。后台只做两件事：核对一次车况、当天还没签就补一次签到。凭据失效后后台就停手，等你在前台重新登录。")) {
                     Toggle(isOn: $bgRefresh) {
@@ -100,6 +90,34 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    Button {
+                        withAnimation { showAdvanced.toggle() }
+                    } label: {
+                        HStack {
+                            Label("高级设置", systemImage: "slider.horizontal.3")
+                            Spacer()
+                            Image(systemName: showAdvanced ? "chevron.up" : "chevron.down")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    if showAdvanced {
+                        Button { onOpenLog() } label: {
+                            HStack {
+                                Label("执行记录", systemImage: "list.bullet.rectangle")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("钥匙服务器、指令编码、执行记录都收在这里，首页不再摆这些。")
+                }
+
+                if showAdvanced {
                 Section(header: Text("钥匙服务器"),
                         footer: Text("平时不用管这里：首页用手机号登录后，signKey、令牌、车号会自动写进来。只有凭据过期又暂时不想重登，才需要手动改。")) {
                     HStack {
@@ -189,6 +207,8 @@ struct SettingsView: View {
                             .disableAutocorrection(true)
                         }
                     }
+                }
+
                 }
 
                 Section {

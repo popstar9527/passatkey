@@ -17,6 +17,13 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var showLogin = false
     @State private var showBle = false
+    @State private var showLog = false
+    @State private var showPlace = false
+    @State private var renaming = false
+    @State private var draftName = ""
+    @AppStorage("svw.passatkey.carName") private var carName = ""
+    @ObservedObject private var trips = TripStore.shared
+    @State private var tripRange: TripRange = .day
     @State private var tab = 0
     @State private var log: [ApiResult] = []
     @State private var status = VehicleStatus.empty
@@ -115,6 +122,8 @@ struct RootView: View {
     }
 
     private var vehicleTitle: String {
+        let custom = carName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !custom.isEmpty { return custom }
         let name = nokey.credential.vehicleName
         return name.isEmpty ? "我的车" : name
     }
@@ -186,12 +195,9 @@ struct RootView: View {
             carPage
                 .tabItem { Label("车辆", systemImage: "car.fill") }
                 .tag(0)
-            locationPage
-                .tabItem { Label("位置", systemImage: "location.fill") }
+            tripPage
+                .tabItem { Label("行程", systemImage: "chart.bar.fill") }
                 .tag(1)
-            logPage
-                .tabItem { Label("记录", systemImage: "list.bullet") }
-                .tag(2)
         }
         .tint(Color(red: 0.14, green: 0.42, blue: 0.94))
         .onAppear {
@@ -209,9 +215,21 @@ struct RootView: View {
             guard autoRefresh, UIApplication.shared.applicationState == .active else { return }
             refreshState(silent: true)
         }
-        .sheet(isPresented: $showSettings) { SettingsView(store: store, nokey: nokey) }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(store: store, nokey: nokey, onOpenLog: {
+                showSettings = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showLog = true }
+            })
+        }
         .sheet(isPresented: $showBle) { NavigationView { BleKeyView() } }
         .sheet(isPresented: $showShare) { shareSheet }
+        .sheet(isPresented: $showLog) {
+            LogView(items: log, samples: samples) {
+                log.removeAll()
+                samples.removeAll()
+            }
+        }
+        .sheet(isPresented: $showPlace) { placeSheet }
         .sheet(isPresented: $showLogin) {
             LoginView(nokey: nokey) { _, cars in
                 vehicles = cars
@@ -285,6 +303,8 @@ struct RootView: View {
 
                 if showHero && !compact { hero }
 
+                fuelCard
+
                 if !nokey.credential.canControl {
                     loginBanner
                 }
@@ -293,7 +313,7 @@ struct RootView: View {
                 bluetoothCard
                 shareCard
                 if !compact {
-                    statusGrid
+                    placeCards
                 }
                 signCard
             }
@@ -305,32 +325,63 @@ struct RootView: View {
     }
 
     private var topBar: some View {
-        HStack {
+        HStack(spacing: 10) {
+            Menu {
+                if nokey.credential.isReady {
+                    Button { showLogin = true } label: {
+                        Label("重新登录", systemImage: "person.badge.key")
+                    }
+                    Button(role: .destructive) { signOut() } label: {
+                        Label("退出账号", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                } else {
+                    Button { showLogin = true } label: {
+                        Label("登录", systemImage: "person.crop.circle.badge.plus")
+                    }
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(nokey.credential.canControl
+                              ? Color.accentColor.opacity(0.14)
+                              : Color(.tertiarySystemGroupedBackground))
+                        .frame(width: 32, height: 32)
+                    Image(systemName: nokey.credential.canControl
+                          ? "person.fill.checkmark" : "person.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(nokey.credential.canControl ? .accentColor : .secondary)
+                }
+            }
+
             Menu {
                 let cars = nokey.credential.vehicles ?? []
-                if cars.isEmpty {
-                    Button("还没读到车辆列表") { loadSign() }
-                } else {
+                if cars.count > 1 {
                     ForEach(cars) { car in
                         Button(car.name + (car.sn == nokey.credential.sn ? " ✓" : "")) {
                             NokeyClient.shared.select(car, store: nokey)
                             refreshState()
                         }
                     }
+                    Divider()
+                }
+                Button {
+                    draftName = carName.isEmpty ? nokey.credential.vehicleName : carName
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { renaming = true }
+                } label: {
+                    Label("重命名", systemImage: "pencil")
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         Text(vehicleTitle).font(.headline)
-                        if (nokey.credential.vehicles?.count ?? 0) > 1 {
-                            Image(systemName: "chevron.down")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
+                        Image(systemName: "pencil")
+                            .font(.system(size: 9))
+                            .foregroundColor(.secondary)
                     }
                     Text(vehicleSubtitle).font(.caption).foregroundColor(.secondary)
                 }
             }
+
             Spacer()
             HStack(spacing: 5) {
                 Circle().fill(onlineColor).frame(width: 7, height: 7)
@@ -344,6 +395,31 @@ struct RootView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(Color(.systemGroupedBackground))
+        .alert("车辆名称", isPresented: $renaming) {
+            TextField("给车起个名", text: $draftName)
+            Button("保存") {
+                carName = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            Button("恢复默认", role: .destructive) { carName = "" }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("只改这个 App 里的显示名，不影响车机")
+        }
+    }
+
+    /// 退出账号：清掉令牌和车号，保留指令编码与机型，下一次登录不用重填
+    private func signOut() {
+        var fresh = NokeyCredential()
+        fresh.commands = nokey.credential.commands
+        fresh.baseURL = nokey.credential.baseURL
+        fresh.appId = nokey.credential.appId
+        fresh.deviceId = nokey.credential.deviceId
+        nokey.credential = fresh
+        status = .empty
+        place = nil
+        online = nil
+        lastTalk = nil
+        tab = 0
     }
 
     private var header: some View {
@@ -367,18 +443,6 @@ struct RootView: View {
                 .frame(height: 232)
                 .padding(.top, 6)
 
-            if !heroMetrics.isEmpty {
-                let metrics = heroMetrics
-                HStack(spacing: 18) {
-                    ForEach(metrics.indices, id: \.self) { index in
-                        heroMetric(metrics[index].0, metrics[index].1)
-                    }
-                }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 16)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.bottom, 12)
-            }
         }
         .background(
             LinearGradient(colors: [Color(red: 0.118, green: 0.128, blue: 0.145),
@@ -411,7 +475,104 @@ struct RootView: View {
         }
     }
 
-    private var doorsLine: String {
+    /// 剩余油量：按 68L 油箱出百分比进度条，右侧标升数。首页不再显示总里程。
+    private var fuelCard: some View {
+        let liters = status.oilL
+        let capacity: Double = 68
+        let pct = min(max((liters ?? 0) / capacity, 0), 1)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "fuelpump.fill")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text("剩余油量").font(.footnote).foregroundColor(.secondary)
+                Spacer()
+                Text(liters == nil ? "—" : "\(Int(liters!.rounded())) L")
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundColor(liters == nil ? .secondary : .primary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(.tertiarySystemGroupedBackground))
+                    Capsule()
+                        .fill(LinearGradient(colors: pct < 0.2
+                                             ? [Color(red: 0.96, green: 0.53, blue: 0.20),
+                                                Color(red: 0.90, green: 0.32, blue: 0.16)]
+                                             : [Color(red: 0.20, green: 0.62, blue: 0.98),
+                                                Color(red: 0.10, green: 0.42, blue: 0.92)],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(geo.size.width * pct, pct > 0 ? 6 : 0))
+                }
+            }
+            .frame(height: 9)
+            HStack {
+                Text(liters == nil ? "刷新一次取油量" : "\(Int((pct * 100).rounded()))%")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Text("油箱 68 L").font(.caption2).foregroundColor(.secondary)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// 位置卡 + 导航卡，一样大。位置卡点开详情，导航卡直接拉起高德/苹果地图。
+    private var placeCards: some View {
+        HStack(spacing: 10) {
+            Button { showPlace = true } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "mappin.and.ellipse").font(.caption2)
+                        Text("位置").font(.caption2)
+                        if let p = place {
+                            Text(p.placeTimeText)
+                                .font(.system(size: 9))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .foregroundColor(.secondary)
+                    Text(place?.address ?? "还没取到位置")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                    Text(place?.detailAddress ?? "")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+
+            Button { navigateToCar() } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.triangle.turn.up.right.diamond.fill").font(.caption2)
+                        Text("导航到车").font(.caption2)
+                    }
+                    .foregroundColor(.secondary)
+                    Text(distanceText)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(.primary)
+                    Text(status.coordinate == nil ? "还没取到坐标" : "点一下打开地图")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .disabled(status.coordinate == nil)
+        }
+        .frame(height: 84)
+    }
+
+
         var parts: [String] = [isLocked ? "已上锁" : "已解锁"]
         parts.append(status.doors.anyOpen ? status.doors.summary : "车门全关")
         if status.windows.openCount > 0 { parts.append(status.windows.summary) }
@@ -423,6 +584,34 @@ struct RootView: View {
             Text(cap).font(.system(size: 9)).foregroundColor(.secondary)
             Text(value).font(.system(size: 13, weight: .semibold, design: .rounded))
         }
+    }
+
+    /// 寻车：尺寸、圆角、内边距跟上面五个开关完全一致
+    private func findCell() -> some View {
+        let running = busy == .find
+        return Button { fire(.find) } label: {
+            VStack(spacing: 7) {
+                Group {
+                    if running {
+                        ProgressView().scaleEffect(0.6)
+                    } else {
+                        Image(systemName: "light.beacon.max.fill")
+                            .font(.system(size: 15, weight: .medium))
+                    }
+                }
+                .frame(height: 18)
+                Text("寻车").font(.system(size: 12, weight: .medium))
+            }
+            .foregroundColor(.primary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(Color(.tertiarySystemGroupedBackground))
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(busy != nil)
     }
 
     private var loginBanner: some View {
@@ -518,7 +707,7 @@ struct RootView: View {
                            turnOn: .climateOn, turnOff: .climateOff)
                 switchCell("快速制冷", isOn: quickClimateOn, symbol: "thermometer.snowflake",
                            turnOn: .quickClimateOn, turnOff: .quickClimateOff)
-                actionCell(.find)
+                findCell()
             }
             .padding(12)
         }
@@ -836,6 +1025,147 @@ struct RootView: View {
         }
         .padding(12)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    // MARK: - 行程统计
+
+    private var tripPage: some View {
+        let buckets = trips.buckets(tripRange)
+        let peak = max(buckets.map { $0.km }.max() ?? 0, 1)
+        let sum = trips.summary(tripRange)
+        return ScrollView {
+            VStack(spacing: 14) {
+                VStack(spacing: 4) {
+                    Text(status.odometerKm == nil ? "—" : "\(Int((status.odometerKm ?? 0).rounded()))")
+                        .font(.system(size: 42, weight: .bold, design: .rounded))
+                    Label("行驶总里程 km", systemImage: "clock.arrow.circlepath")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+
+                Picker("范围", selection: $tripRange) {
+                    ForEach(TripRange.allCases, id: \.self) { r in
+                        Text(r.title).tag(r)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Text(trips.periodText(tripRange))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                tripChart(buckets: buckets, peak: peak)
+
+                tripOverview(sum)
+
+                Text("按每次查到的总里程与油量结算。车没开到这个 App 里刷新过，那一段就不计入。")
+                    .font(.system(size: 10))
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(16)
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Text("行程统计").font(.headline)
+                Spacer()
+                Button { refreshState() } label: {
+                    HStack(spacing: 4) {
+                        if busy == .status { ProgressView().scaleEffect(0.7) }
+                        Text(busy == .status ? "取数中" : "刷新车况").font(.caption)
+                    }
+                }
+                .disabled(busy != nil)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color(.systemGroupedBackground))
+        }
+    }
+
+    private func tripChart(buckets: [TripBucket], peak: Double) -> some View {
+        VStack(spacing: 8) {
+            GeometryReader { geo in
+                HStack(alignment: .bottom, spacing: 1) {
+                    ForEach(buckets) { b in
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(b.km > 0 ? Color.accentColor : Color.accentColor.opacity(0.16))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: max(2, geo.size.height * b.km / peak))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+            .frame(height: 170)
+
+            HStack(spacing: 0) {
+                ForEach(buckets) { b in
+                    Text(b.label ?? " ")
+                        .font(.system(size: 8))
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func tripOverview(_ s: TripSummary) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tripRange == .day ? "今日概览" : (tripRange == .week ? "本周概览" : "本月概览"))
+                .font(.footnote.weight(.semibold))
+            HStack(spacing: 0) {
+                tripMetric(String(format: "%.0f", s.km), "km", "行驶里程")
+                tripMetric(durationText(s.seconds), "", "驾驶时长")
+                tripMetric(s.avgSpeed.map { String(format: "%.0f", $0) } ?? "—", "km/h", "平均速度")
+            }
+            HStack(spacing: 0) {
+                tripMetric(s.hasFuel ? String(format: "%.1f", s.fuel) : "—", "L", "耗油量")
+                tripMetric(s.avgFuel.map { String(format: "%.1f", $0) } ?? "—", "L/100km", "平均油耗")
+                Spacer().frame(maxWidth: .infinity)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func tripMetric(_ value: String, _ unit: String, _ cap: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text(value).font(.system(size: 22, weight: .bold, design: .rounded))
+                Text(unit).font(.system(size: 9)).foregroundColor(.secondary)
+            }
+            Text(cap).font(.system(size: 10)).foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func durationText(_ seconds: Double) -> String {
+        guard seconds > 30 else { return "—" }
+        let m = Int(seconds / 60)
+        if m >= 60 { return "\(m / 60)h \(m % 60)m" }
+        return "\(m)min"
+    }
+
+    /// 位置详情不再单独占一页，从首页位置卡以弹层打开
+    private var placeSheet: some View {
+        NavigationView {
+            locationPage
+                .navigationTitle("车辆位置")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("关闭") { showPlace = false }
+                    }
+                }
+        }
+        .navigationViewStyle(.stack)
     }
 
     // MARK: - 位置页
@@ -1194,6 +1524,10 @@ struct RootView: View {
                     if let r = parsed.rangeKm { status.rangeKm = r }
                     if let o = parsed.odometerKm { status.odometerKm = o }
                     if let l = parsed.oilL { status.oilL = l }
+                    // 行程统计全靠这里攒点：每查一次车况记一条里程和油量
+                    if let km = status.odometerKm, km > 0 {
+                        trips.record(km: km, oil: status.oilL)
+                    }
                     if let lat = parsed.latitude, let lng = parsed.longitude {
                         status.latitude = lat
                         status.longitude = lng
