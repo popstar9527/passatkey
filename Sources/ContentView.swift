@@ -910,10 +910,9 @@ struct RootView: View {
                                    body: "已发 启动引擎 → 开空调 → 设 \(cool ? "15" : "30")℃，三条都被受理"))
                 }
             }
-            // 三条都收下也别自己作数，等车真的着火、压缩机转起来再读
+            // 三条都收下也别自己作数，等车端真的把引擎和空调都翻过来
             if tip == nil {
-                try? await Task.sleep(nanoseconds: 12_000_000_000)
-                await MainActor.run { refreshState(silent: true) }
+                await confirmState(for: .quickClimateOn)
             }
         }
     }
@@ -1679,11 +1678,9 @@ struct RootView: View {
                 // 受理不等于车已经动了。隔两秒半回读一次真值，
                 // 让按钮显示的是车端说的，不是我们猜的。
                 if finalReply.ok {
-                    // 远程启动到车真的着火要好几秒，早点回读只会读到熄火
-                    let wait: UInt64 = (action == .engineOn || action == .engineOff)
-                        ? 8_000_000_000 : 5_000_000_000
-                    try? await Task.sleep(nanoseconds: wait)
-                    await MainActor.run { refreshState(silent: true) }
+                    // 实测：启动 3 秒就到位，熄火要 10～70 秒才翻过来。
+                    // 固定等一个数是两头不讨好：等短了读到旧帧，等长了白等。改成轮询。
+                    await confirmState(for: action)
                 }
             } catch {
                 await MainActor.run {
@@ -1696,6 +1693,50 @@ struct RootView: View {
         }
     }
 
+    /// 这条动作应该把车带到开还是关
+    private func expectOpen(_ action: CarAction) -> Bool? {
+        switch action {
+        case .engineOn, .climateOn, .quickClimateOn, .windowOpen: return true
+        case .engineOff, .climateOff, .quickClimateOff, .windowClose: return false
+        default: return nil
+        }
+    }
+
+    /// 发完指令别急着信自己。每 4 秒读一次，读到帧里真的翻过来就收工，
+    /// 最多等 72 秒（熄火实测最慢一次用了 70 秒）。读到之后立刻放开 hold，界面从此只认车端。
+    private func confirmState(for action: CarAction) async {
+        guard let target = expectOpen(action) else { return }
+        let cred = nokey.credential
+        for _ in 0..<18 {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard let pair = try? await NokeyClient.shared.vehicleStateRenewing(cred) else { continue }
+            let im = readIM(pair.0.raw)
+            await MainActor.run { applyWindows(im.windowMask) }
+            let now: Bool?
+            switch action {
+            case .engineOn, .engineOff: now = im.engineOn
+            case .climateOn, .climateOff, .quickClimateOn, .quickClimateOff: now = im.acOn
+            case .windowOpen, .windowClose: now = im.windowMask >= 0 ? (im.windowMask != 0) : nil
+            default: now = nil
+            }
+            guard let seen = now else { continue }
+            if seen == target {
+                await MainActor.run {
+                    holdUntil = nil
+                    if let v = im.engineOn { engineOn = v }
+                    if let v = im.acOn { climateOn = v }
+                    if let v = im.quickClimate { quickClimateOn = v }
+                    if let t = im.acLeftTemp { acSetTemp = t }
+                    if let lk = im.locked { status.locked = lk }
+                    if let tr = im.trunkOpen { trunkOpen = tr }
+                }
+                return
+            }
+        }
+        // 一圈都没等到：交回常规刷新，hold 到期后照样以车端为准
+        await MainActor.run { refreshState(silent: true) }
+    }
+
     /// 后台那一趟存下来的最后一次车况，先把界面摆上，
     /// 等真正的请求回来再覆盖。切回前台不至于先盯几秒空卡片。
     private func applyCachedState() {
@@ -1705,6 +1746,7 @@ struct RootView: View {
         if status.odometerKm == nil { status = parsed }
         let im = readIM(raw)
         if let lk = im.locked { status.locked = lk }
+        applyWindows(im.windowMask)
         if let v = im.engineOn { engineOn = v }
         if let v = im.trunkOpen { trunkOpen = v }
         if let v = im.acOn { climateOn = v }
@@ -1728,16 +1770,17 @@ struct RootView: View {
         if samples.count > 12 { samples.removeFirst() }
     }
 
-    /// imStateData 16 字节实测标定（2026-12-04，五个真实动作逐帧对照）：
-    ///   [6]         终端序号，一直递增，不是状态，必须跳过
-    ///   [8] & 0x03  引擎：0x03 运转 / 0x00 熄火（远程启动也会变 0x03）
-    ///   [8] & 0x40  尾门开
-    ///   [9] & 0x20  A/C 压缩机开（快速制热不置这一位，物理上讲得通）
-    ///   [9] & 0x40  快速冷热模式
-    ///   [10] [11]   左/右设定温度 x0.5；0x1e=15℃ 打到最低，0x47=35.5℃ 打到最高
-    ///   [13]        0x30 上锁 / 0x20 未锁
-    /// 车窗那一位至今没标定。旧的「[8] 非 0 就算有窗开」是错的——怠速时 [8] 恒为 0x03，
-    /// 会导致一上车就显示四窗全开，已去掉，宁可不说也不说错。
+    /// imStateData 16 字节实测标定（2026-12-05 凌晨逐条发指令核对，全程真实车端回读）：
+    ///   [6]          终端序号，一直递增，不是状态，必须跳过
+    ///   [8] & 0x03   引擎：0x00 熄火 / 0x02 远程启动运转（不是 0x03！按 ==0x03 判会把启动读成熄火）
+    ///   [8] & 0x3C   四个车窗，开窗指令发完实测 0x3C（四扇全开），关窗回 0x00
+    ///   [8] & 0x40   尾门开
+    ///   [9] & 0x40   空调开着（实测 0x47 / 0x67 / 0x77 都带这一位）
+    ///   [9] & 0x20   A/C 压缩机瞬态，制冷才亮，过一会儿自己掉，不能当开关判据
+    ///   [10] [11]    左/右设定温度 x0.5；0x1e=15℃ 打到最低，0x47=35.5℃ 打到最高
+    ///   [12]         0x08 空调关 / 0x07 空调开
+    ///   [13] & 0x10  上锁位：0x30 上锁 / 0x20 未锁（远程启动会真解锁，这一位跟着掉）
+    /// 车门那四位在这 16 字节里没有，官方是靠宏观状态帧（176 字节）报的，HTTP 拿不到。
     private struct IMState {
         var locked: Bool?
         var engineOn: Bool?
@@ -1746,6 +1789,8 @@ struct RootView: View {
         var quickClimate: Bool?
         var acLeftTemp: Double?
         var acRightTemp: Double?
+        /// 车窗位掩码，bit0 左前 / bit1 右前 / bit2 左后 / bit3 右后。-1 表示这一帧没读到
+        var windowMask: Int = -1
     }
 
     private func readIM(_ raw: String) -> IMState {
@@ -1757,21 +1802,27 @@ struct RootView: View {
             return out
         }
         let b = [UInt8](bytes)
-        if b[13] == 0x30 { out.locked = true } else if b[13] == 0x20 { out.locked = false }
-        switch b[8] & 0x03 {
-        case 0x03: out.engineOn = true
-        case 0x00: out.engineOn = false
-        default: break
-        }
+        out.locked = (b[13] & 0x10) != 0
+        // 实测：熄火 0x00，远程启动后是 0x02 不是 0x03。
+        // 以前只认 0x03，一启动就落进 default 不赋值，按钮保持熄火态——「引擎开了按钮却灭」就是这么来的。
+        out.engineOn = (b[8] & 0x03) != 0
+        out.windowMask = Int((b[8] & 0x3C) >> 2)
         out.trunkOpen = (b[8] & 0x40) != 0
-        // 空调在转 = 压缩机位或快速位任意一个亮。
-        // 只认 0x20 会漏掉快速制热：制热不走压缩机，实测 [9]=0x47 只有 0x40，
-        // 那种情况下空调明明是开的，按钮却是灭的。
-        out.acOn = (b[9] & 0x60) != 0
+        // 空调判据只认 0x40：0x20 是压缩机瞬态，制热压根不亮，制冷也会自己掉
+        out.acOn = (b[9] & 0x40) != 0
         out.quickClimate = (b[9] & 0x40) != 0
         if b[10] > 0 { out.acLeftTemp = Double(b[10]) * 0.5 }
         if b[11] > 0 { out.acRightTemp = Double(b[11]) * 0.5 }
         return out
+    }
+
+    /// 车窗掩码落到动画上。mask < 0 说明这帧没读到，保持原样别乱动
+    private func applyWindows(_ mask: Int) {
+        guard mask >= 0 else { return }
+        status.windows = WindowState(frontLeft: (mask & 1) != 0,
+                                     frontRight: (mask & 2) != 0,
+                                     rearLeft: (mask & 4) != 0,
+                                     rearRight: (mask & 8) != 0)
     }
 
     /// 查失败也记一行，免得界面上什么都不出现，看不出卡在哪
@@ -1815,6 +1866,7 @@ struct RootView: View {
                     // 四个开关不再是「点完自己记着」，改成每次查车况都被车端真实状态覆盖
                     let holding = holdUntil.map { $0 > Date() } ?? false
                     if let v = im.trunkOpen { trunkOpen = v }
+                    applyWindows(im.windowMask)
                     if !holding {
                         if let v = im.engineOn { engineOn = v }
                         if let v = im.acOn { climateOn = v }
