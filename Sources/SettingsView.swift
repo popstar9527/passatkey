@@ -318,7 +318,7 @@ struct SettingsView: View {
     private var updateFooter: String {
         if checking { return "正在问 GitHub 有没有新包…" }
         if let note = updateNote { return note }
-        return "查的是 GitHub 上的最新 Release。点「下载并安装」会先请手机上的巨魔（TrollStore）直接装；没装巨魔就跳浏览器下载 IPA，再自己装。"
+        return "查的是 GitHub 上的最新 Release。点「下载并安装」会跳系统浏览器下载 IPA，下完在「文件」里用巨魔（TrollStore）打开安装。"
     }
 
     private func checkUpdate() {
@@ -366,19 +366,18 @@ struct SettingsView: View {
         }.resume()
     }
 
-    /// 先请巨魔直接装，装不上就退到浏览器下载
+    /// 交给系统浏览器下载。不碰自定义 scheme：apple-magnifier 在有些机器上被
+    /// 系统「放大镜」抢走了，点下去会跳出相机取景，跟装包一点关系都没有。
     private func install(_ link: String) {
         Haptics.tap()
-        let encoded = link.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? link
-        let plain = URL(string: link)
-        if let troll = URL(string: "apple-magnifier://install?url=\(encoded)") {
-            UIApplication.shared.open(troll, options: [:]) { ok in
-                if !ok, let plain = plain {
-                    UIApplication.shared.open(plain)
-                }
+        guard let url = URL(string: link) else {
+            self.updateNote = "下载地址不对：\(link)"
+            return
+        }
+        UIApplication.shared.open(url, options: [:]) { ok in
+            if !ok {
+                DispatchQueue.main.async { self.updateNote = "打不开浏览器，手动复制地址去下载" }
             }
-        } else if let plain = plain {
-            UIApplication.shared.open(plain)
         }
     }
 
