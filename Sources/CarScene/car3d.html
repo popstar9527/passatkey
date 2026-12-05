@@ -8,10 +8,11 @@
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
     background: transparent; overflow: hidden;
+    touch-action: none; overscroll-behavior: none;
     -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
-  #host { position: absolute; inset: 0; }
+  #host { position: absolute; inset: 0; touch-action: none; }
   #host canvas {
     display: block; width: 100% !important; height: 100% !important;
     touch-action: none; outline: none;
@@ -26,9 +27,9 @@
 <body>
 <div id="host"></div>
 <div id="fail">3D 车模没起来，下拉刷新车况试试</div>
-<script src="three147.min.js"></script>
-<script src="GLTFLoader.js"></script>
-<script src="carcar.js"></script>
+<script src="three147.min.js?v=46"></script>
+<script src="GLTFLoader.js?v=46"></script>
+<script src="carcar.js?v=46"></script>
 <script>
 (function () {
   var scene = null;
@@ -80,6 +81,17 @@
     if (!scene) { fail(); return; }
     readDebugParams();
     try { scene.view('hero'); } catch (e) {}
+    // 调试相机：?az=1.57&el=0.3&d=3.4
+    (function () {
+      var q = location.search || "";
+      var az = /[?&]az=([-\d.]+)/.exec(q);
+      var el = /[?&]el=([-\d.]+)/.exec(q);
+      var dd = /[?&]d=([-\d.]+)/.exec(q);
+      try {
+        if (az || el) scene.aim(az ? parseFloat(az[1]) : undefined, el ? parseFloat(el[1]) : undefined);
+        if (dd) scene.zoom(parseFloat(dd[1]));
+      } catch (e) {}
+    })();
     applyState();
   }
 

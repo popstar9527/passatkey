@@ -276,9 +276,9 @@
       if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
       // 手指往右拖 → 车头往屏幕右转
       ext.az = ext.az + dx * 0.0075;
-      ext.el = clamp(ext.el - dy * 0.0055, 0.10, 1.30);
+      ext.el = clamp(ext.el + dy * 0.0055, 0.10, 1.42);
       vel.az = dx * 0.0035;
-      vel.el = -dy * 0.0026;
+      vel.el = dy * 0.0026;
       kick();
     }
 
@@ -288,6 +288,14 @@
       try { el3.releasePointerCapture && el3.releasePointerCapture(e.pointerId); } catch (err) {}
       kick();
     }
+
+    // iOS 上光靠 pointer 事件拦不住 WebView 的滚动，touchmove 必须显式 preventDefault
+    el3.addEventListener("touchstart", function (e) {
+      if (e.touches && e.touches.length === 1) e.preventDefault();
+    }, { passive: false });
+    el3.addEventListener("touchmove", function (e) {
+      if (e.touches && e.touches.length === 1) e.preventDefault();
+    }, { passive: false });
 
     el3.addEventListener("pointerdown", onDown);
     el3.addEventListener("pointermove", onMove);
@@ -330,6 +338,27 @@
 
       m.traverse(function (o) {
         if (!o.isMesh) return;
+        // 尾灯中间那条贯穿灯带原本是亮银镀铬饰条（网格_057 / 网格_058），
+        // 按几何位置认（z 落在 -2.32 ~ -2.45 的 bright_trim），换成后尾灯同款红色玻璃。
+        if (o.material && String(o.material.name || "") === "svwpassat26_bright_trim" && o.geometry) {
+          o.geometry.computeBoundingBox();
+          var bbz = o.geometry.boundingBox;
+          if (bbz && bbz.min.z < -2.28 && bbz.max.z < -2.10) {
+            var tailMat = new THREE.MeshPhysicalMaterial({
+              color: 0x9c1219,
+              metalness: 0.10,
+              roughness: 0.06,
+              transparent: true,
+              opacity: 0.90,
+              side: THREE.FrontSide
+            });
+            tailMat.emissive = new THREE.Color(0x3a050b);
+            tailMat.emissiveIntensity = 1.0;
+            o.material = tailMat;
+            o.renderOrder = 2;
+            return;
+          }
+        }
         var list = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
         list.forEach(function (mat) {
           if (!mat) return;
@@ -352,12 +381,39 @@
             return;
           }
           if (nm === "glass") {
+            // 车窗 / 前后风挡 / 天窗 / 尾门玻璃：做成真透明玻璃，能看见里面
+            if (mat.color) mat.color.setHex(0x0b1219);
             mat.side = THREE.FrontSide;
-            if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 1.0;
+            if (mat.metalness !== undefined) mat.metalness = 0.0;
+            if (mat.roughness !== undefined) mat.roughness = 0.06;
+            if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.55;
             mat.transparent = true;
-            mat.opacity = 1;
+            mat.opacity = 0.35;
+            mat.depthWrite = false;
             shellMats.push(mat);
             shellMeshes.push(o);
+            mat.needsUpdate = true;
+            return;
+          }
+          // 灯罩全家统一成透明玻璃：前大灯罩、贯穿尾灯带、前贯穿灯带用同一套参数，
+          // 只是尾灯带留着暗红，不然一条灯带白一条灯罩黑，两个对不上。
+          var LAMP = {
+            "svwpassat26_headlamp_cover":     { c: 0x10151b, o: 0.40 },
+            "svwpassat26_tail_position":      { c: 0xa8141c, o: 0.86 },
+            "svwpassat26_front_position_v2":  { c: 0x1a2028, o: 0.45 }
+          };
+          if (LAMP[nm] !== undefined) {
+            if (mat.color) mat.color.setHex(LAMP[nm].c);
+            mat.transparent = true;
+            mat.opacity = LAMP[nm].o;
+            if (mat.metalness !== undefined) mat.metalness = 0.12;
+            if (mat.roughness !== undefined) mat.roughness = 0.05;
+            if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 1.9;
+            if (mat.emissive) {
+              mat.emissive = new THREE.Color(nm === "svwpassat26_tail_position" ? 0x3c0409 : 0x000000);
+              if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = 1.0;
+            }
+            mat.side = THREE.FrontSide;
             mat.needsUpdate = true;
             return;
           }
@@ -403,6 +459,26 @@
       });
 
       root.add(m);
+
+      // 尾灯中间那条贯穿灯带：模型里没有独立网格（只在车身/贴图里），
+      // 直接补一条和左右后尾灯同色同质感的红色发光薄板，位置贴住尾门中线。
+      try {
+        var belt = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.10, 0.052),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x3c0a10, metalness: 0.0, roughness: 0.50,
+            transparent: true, opacity: 0.95, side: THREE.FrontSide,
+            envMapIntensity: 0.10
+          })
+        );
+        belt.material.emissive = new THREE.Color(0x120204);
+        belt.material.emissiveIntensity = 0.60;
+        belt.position.set(0, 0.900, -2.436);
+        belt.rotation.y = Math.PI;
+        belt.name = "tailBelt";
+        m.add(belt);
+      } catch (e) {}
+
       ready = true;
       resize();
       poseCamera();
@@ -437,6 +513,8 @@
         kick();
       },
       spin: function (d) { ext.az += (d || 0.5); kick(); },
+      zoom: function (d) { if (d) { ext.dist = d; kick(); } },
+      aim: function (az, el) { if (az !== undefined) ext.az = az; if (el !== undefined) ext.el = el; kick(); },
       reset: function () {
         pending = {};
         mixTarget = 0;

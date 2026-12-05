@@ -28,6 +28,9 @@ struct CarSceneView: UIViewRepresentable {
         wv.scrollView.backgroundColor = .clear
         wv.scrollView.isScrollEnabled = false
         wv.scrollView.bounces = false
+        // 拖车模的时候别让触摸被系统延迟，也别让它冒泡去滚首页
+        wv.scrollView.panGestureRecognizer.delaysTouchesBegan = false
+        wv.scrollView.panGestureRecognizer.delaysTouchesEnded = false
         wv.scrollView.showsVerticalScrollIndicator = false
         wv.scrollView.showsHorizontalScrollIndicator = false
         wv.scrollView.contentInsetAdjustmentBehavior = .never
