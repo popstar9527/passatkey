@@ -140,7 +140,7 @@
   const touches=new Map();
   const raycaster=new T.Raycaster(),pointerNdc=new T.Vector2();
   function cameraPosition(){const d=distance;camera.position.set(Math.sin(yaw)*Math.cos(pitch)*d,target.y+Math.sin(pitch)*d,Math.cos(yaw)*Math.cos(pitch)*d);camera.lookAt(target);}
-  function resize(){const r=mounted.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();distance=Math.min(10,Math.max(6.8,5.9/Math.min(camera.aspect,1.3)));cameraPosition();invalidate();}
+  function resize(){const r=mounted.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();distance=Math.min(10,Math.max(5.4,4.6/Math.min(camera.aspect,1.3)));cameraPosition();invalidate();}
   function tick(time){
    frame=0;if(!visible||!intersecting||document.hidden||lost)return;
    const dt=Math.min(.25,last?(time-last)/1000:.016);last=time;let moving=false;
@@ -161,8 +161,8 @@
    for(const [id,part]of Object.entries(parts)){
     const record=partsState[id];part.target=record?.active===true?1:0;
     part.mat.color.copy(part.base);part.mat.emissive?.setHex(0x000000);
-    if(record?.active===true)part.mat.emissive?.setHex(record?.stale?0x302515:0x543712);
-    if(id===selected){part.mat.emissive?.setHex(0x123c6b);part.mat.emissiveIntensity=.38;}else part.mat.emissiveIntensity=.35;
+    if(record?.active===true)part.mat.emissive?.setHex(id.indexOf('Window')>=0?0x1a7fd4:0xb8621a);
+    if(id===selected){part.mat.emissive?.setHex(0x123c6b);part.mat.emissiveIntensity=.38;}else part.mat.emissiveIntensity=record?.active===true?.45:.32;
     // Unknown remains neutral. A neutral closed pose never establishes a state.
     if(record?.active===null)part.mat.color.lerp(new T.Color(0x89929b),.12);
    }
