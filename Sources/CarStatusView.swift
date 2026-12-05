@@ -202,14 +202,16 @@ struct CarStatusView: View {
 
     private func sideWindows(L: CGFloat, W: CGFloat) -> some View {
         ZStack {
+            // 车头朝左时，驾驶员左手边（主驾侧）落在屏幕靠下的这一半。
+            // 一辆朝西开的车，它的左侧在南边——上下的对应关系就是这么来的。
             windowSlot(open: windows.frontLeft, L: L, W: W)
-                .offset(x: -L * 0.082, y: -W * 0.365)
-            windowSlot(open: windows.rearLeft, L: L, W: W)
-                .offset(x: L * 0.090, y: -W * 0.365)
-            windowSlot(open: windows.frontRight, L: L, W: W)
                 .offset(x: -L * 0.082, y: W * 0.365)
-            windowSlot(open: windows.rearRight, L: L, W: W)
+            windowSlot(open: windows.rearLeft, L: L, W: W)
                 .offset(x: L * 0.090, y: W * 0.365)
+            windowSlot(open: windows.frontRight, L: L, W: W)
+                .offset(x: -L * 0.082, y: -W * 0.365)
+            windowSlot(open: windows.rearRight, L: L, W: W)
+                .offset(x: L * 0.090, y: -W * 0.365)
         }
     }
 
@@ -251,10 +253,11 @@ struct CarStatusView: View {
 
     private func doorLeaves(L: CGFloat, W: CGFloat) -> some View {
         ZStack {
-            doorLeaf(open: doors.frontLeft || doors.generic, front: true, upper: true, L: L, W: W)
-            doorLeaf(open: doors.rearLeft, front: false, upper: true, L: L, W: W)
-            doorLeaf(open: doors.frontRight, front: true, upper: false, L: L, W: W)
-            doorLeaf(open: doors.rearRight, front: false, upper: false, L: L, W: W)
+            // upper = 屏幕上半边 = 车头朝左时的「右侧」。所以左门给 false、右门给 true。
+            doorLeaf(open: doors.frontLeft || doors.generic, front: true, upper: false, L: L, W: W)
+            doorLeaf(open: doors.rearLeft, front: false, upper: false, L: L, W: W)
+            doorLeaf(open: doors.frontRight, front: true, upper: true, L: L, W: W)
+            doorLeaf(open: doors.rearRight, front: false, upper: true, L: L, W: W)
         }
     }
 

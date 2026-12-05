@@ -63,6 +63,10 @@ struct RootView: View {
     @State private var shareNote: String?
     /// 自动刷新：打开就刷一次，之后每 60 秒刷一次，回前台再刷一次
     @State private var autoRefreshing = false
+    /// 位置接口单独按 55 秒的节奏拉，不跟着 5 秒的车况轮询一起打
+    @State private var lastPosAt = Date.distantPast
+    @State private var pollTick = 0
+    @State private var pollFail = 0
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("svw.passatkey.autoRefresh") private var autoRefresh = true
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
@@ -218,8 +222,11 @@ struct RootView: View {
         .onChange(of: scenePhase) { phase in
             if phase == .active, autoRefresh { refreshState(silent: true) }
         }
-        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
+            pollTick += 1
             guard autoRefresh, UIApplication.shared.applicationState == .active else { return }
+            // 连着两次拉不到就退成 15 秒一轮，信号差的时候别对着服务端空转
+            if pollFail >= 2, pollTick % 3 != 0 { return }
             refreshState(silent: true)
         }
         .sheet(isPresented: $showSettings) {
@@ -1853,13 +1860,16 @@ struct RootView: View {
         }
     }
 
-    /// 发完指令别急着信自己。每 4 秒读一次，读到帧里真的翻过来就收工，
-    /// 最多等 72 秒（熄火实测最慢一次用了 70 秒）。读到之后立刻放开 hold，界面从此只认车端。
+    /// 发完指令别急着信自己。先 2 秒一读，读到帧里真的翻过来就收工，
+    /// 最多等 74 秒（熄火实测最慢一次用了 70 秒）。读到之后立刻放开 hold，界面从此只认车端。
     private func confirmState(for action: CarAction) async {
         guard let target = expectOpen(action) else { return }
         let cred = nokey.credential
-        for _ in 0..<18 {
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+        // 头三轮 2 秒一读：开锁开空调这类车端 6 秒内就上报，盯快点能更早翻过来。
+        // 后面按 4 秒拖到 74 秒，熄火实测最慢 70 秒。
+        for i in 0..<20 {
+            let wait: UInt64 = i < 3 ? 2_000_000_000 : 4_000_000_000
+            try? await Task.sleep(nanoseconds: wait)
             guard let pair = try? await NokeyClient.shared.vehicleStateRenewing(cred) else { continue }
             let im = readIM(pair.0.raw)
             await MainActor.run {
@@ -2105,8 +2115,12 @@ struct RootView: View {
                 let (reply, renewed) = try await NokeyClient.shared.vehicleStateRenewing(cred)
                 let parsed = VehicleStatusParser.parse(reply.raw)
                 let im = readIM(reply.raw)
-                // 位置走另一个接口，车况里本来就没有坐标
-                let loc = try? await NokeyClient.shared.mapPositionRenewing(renewed ?? cred)
+                // 位置走另一个接口，车况里本来就没有坐标。
+                // 5 秒一次的轮询不陪它一起打，位置自己 55 秒一轮。
+                let wantPos = !silent || Date().timeIntervalSince(lastPosAt) > 55
+                let loc = wantPos
+                    ? try? await NokeyClient.shared.mapPositionRenewing(renewed ?? cred)
+                    : nil
                 await MainActor.run {
                     busy = nil
                     autoRefreshing = false
@@ -2114,6 +2128,8 @@ struct RootView: View {
                     else if let loc, let fresh = loc.1 { nokey.credential = fresh }
                     online = reply.onlineStatus
                     lastTalk = Date()
+                    pollFail = 0
+                    if wantPos { lastPosAt = Date() }
                     // imStateData 里标定过的项优先，其余仍只信解析器给出的确定值
                     if let lk = im.locked { status.locked = lk }
                     if let lk = parsed.locked, im.locked == nil { status.locked = lk }
@@ -2132,12 +2148,15 @@ struct RootView: View {
                     if let t = parsed.insideTemp { status.insideTemp = t }
                     if let t = parsed.outsideTemp { status.outsideTemp = t }
                     if let v = parsed.voltage { status.voltage = v }
-                    if parsed.doors.anyOpen { status.doors = parsed.doors }
+                    // 四门已经从 im[7] 的位掩码精确落了地，解析器那份分不清左右前后，
+                    // 只在 im 没读到的时候才拿它兜底，不能反过来盖掉精确值。
+                    if im.doorMask < 0, parsed.doors.anyOpen { status.doors = parsed.doors }
                     if let r = parsed.rangeKm { status.rangeKm = r }
                     if let o = parsed.odometerKm { status.odometerKm = o }
                     if let l = parsed.oilL { status.oilL = l }
-                    // 行程统计全靠这里攒点：每查一次车况记一条里程和油量
-                    if let km = status.odometerKm, km > 0 {
+                    // 行程统计全靠这里攒点。位置那边 55 秒才拉一回，攒点也跟着它，
+                    // 不然 5 秒一条，一天下来能存一万多条重复里程。
+                    if wantPos, let km = status.odometerKm, km > 0 {
                         trips.record(km: km, oil: status.oilL)
                     }
                     if let lat = parsed.latitude, let lng = parsed.longitude {
@@ -2192,6 +2211,7 @@ struct RootView: View {
                 await MainActor.run {
                     busy = nil
                     autoRefreshing = false
+                    pollFail += 1
                 }
                 if !silent {
                     push(ApiResult(title: "查车况", status: 998, body: error.localizedDescription))

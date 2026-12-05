@@ -78,7 +78,7 @@ struct SettingsView: View {
                     Toggle(isOn: $autoRefresh) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("前台自动刷新车况")
-                            Text("打开 App 刷一次，之后每 60 秒刷一次，切回前台再刷")
+                            Text("打开 App 刷一次，前台每 5 秒刷一次，切回前台立刻再刷")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
