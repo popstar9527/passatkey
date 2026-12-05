@@ -513,9 +513,9 @@ struct RootView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            CarSceneView(doors: status.doors,
-                         windows: status.windows,
-                         locked: isLocked)
+            CarStatusView(doors: status.doors,
+                          windows: status.windows,
+                          locked: isLocked)
                 .frame(height: 198)
                 .padding(.top, 2)
                 .padding(.bottom, 26)

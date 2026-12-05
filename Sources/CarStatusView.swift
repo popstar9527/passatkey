@@ -58,9 +58,11 @@ struct WindowState: Equatable {
 
 // MARK: - 车况动画
 
-/// 俯视的车。不开模型、不读资源，纯 SwiftUI 画的。
-/// 颜色就是状态：门开 → 橙色门叶向外转出并发光；窗开 → 蓝色玻璃降到窗槽底部并发光。
-/// 关着的东西一律压成深灰，跟深色车漆几乎同色，一眼扫过去只看得见「有颜色的那几处」。
+/// 俯视的帕萨特，车头朝左，按实车 2.68:1 画，纯 SwiftUI，不读任何资源。
+///
+/// 状态只靠两处颜色说话，别的全部压成车漆色：
+/// 门开 → 门板从车身侧边推出去、变橙、发光；
+/// 窗开 → 窗槽变黑洞、亮蓝描边、底下留一条没升完的玻璃沿。
 struct CarStatusView: View {
     var doors: DoorState
     var windows: WindowState
@@ -71,269 +73,291 @@ struct CarStatusView: View {
     @State private var rippleOpacity: Double = 0
 
     private let doorTint = Color(red: 1.00, green: 0.62, blue: 0.16)
-    private let glassTint = Color(red: 0.24, green: 0.72, blue: 1.00)
+    private let glassTint = Color(red: 0.27, green: 0.75, blue: 1.00)
+    private let paintLight = Color(red: 0.180, green: 0.192, blue: 0.228)
+    private let paintDark = Color(red: 0.078, green: 0.083, blue: 0.100)
 
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            // 车身按实车俯视比例画：帕萨特 4.94 x 1.84，约 2.7 : 1。
-            // 画完整体转 90° 横过来摆，所以这里的「高」是车长、「宽」是车宽。
-            let bodyW = min(w * 0.42, 160)
-            let bodyH = min(h * 0.88, 380)
+            let L = min(geo.size.width * 0.88, 270)
+            let W = L * 0.37
 
             ZStack {
-                Ellipse()
-                    .fill(Color(red: 0.12, green: 0.44, blue: 0.96).opacity(locked ? 0.05 : 0.16))
-                    .frame(width: bodyW * 2.0, height: bodyH * 0.5)
-                    .blur(radius: 26)
-                    .offset(y: bodyH * 0.30)
-
-                Circle()
-                    .stroke(Color(red: 0.22, green: 0.58, blue: 1.0), lineWidth: 2)
-                    .frame(width: bodyW * 1.25, height: bodyW * 1.25)
-                    .scaleEffect(1 + ripple)
-                    .opacity(rippleOpacity)
-
-                wheels(bodyW: bodyW, bodyH: bodyH)
-
-                doorLeaf(open: doors.frontLeft || doors.generic, left: true,
-                         w: bodyW, h: bodyH, nearTop: true)
-                doorLeaf(open: doors.frontRight, left: false,
-                         w: bodyW, h: bodyH, nearTop: true)
-                doorLeaf(open: doors.rearLeft, left: true,
-                         w: bodyW, h: bodyH, nearTop: false)
-                doorLeaf(open: doors.rearRight, left: false,
-                         w: bodyW, h: bodyH, nearTop: false)
-
-                bodyShell(bodyW: bodyW, bodyH: bodyH)
-                lamps(bodyW: bodyW, bodyH: bodyH)
-                tailLamps(bodyW: bodyW, bodyH: bodyH)
-                lockBadge()
+                underGlow(L: L, W: W)
+                shell(L: L, W: W)
+                glassHouse(L: L, W: W)
+                sideWindows(L: L, W: W)
+                doorLeaves(L: L, W: W)
+                wheels(L: L, W: W)
+                lamps(L: L, W: W)
+                lockBadge(L: L, W: W)
             }
-            .frame(width: w, height: h)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
+        .animation(.spring(response: 0.48, dampingFraction: 0.72), value: doors)
+        .animation(.spring(response: 0.44, dampingFraction: 0.78), value: windows)
+        .animation(.easeInOut(duration: 0.24), value: locked)
         .onChange(of: locked) { _ in pulse() }
         .onChange(of: doors.anyOpen) { open in if open { pulse() } }
         .onChange(of: windows.openCount) { _ in pulse() }
         .onAppear { if !locked { pulse() } }
     }
 
-    // MARK: 部件
+    // MARK: 车身
 
-    private func bodyShell(bodyW: CGFloat, bodyH: CGFloat) -> some View {
+    private func underGlow(L: CGFloat, W: CGFloat) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .fill(LinearGradient(
-                    colors: locked
-                        ? [Color(red: 0.15, green: 0.16, blue: 0.19),
-                           Color(red: 0.05, green: 0.055, blue: 0.07)]
-                        : [Color(red: 0.18, green: 0.19, blue: 0.23),
-                           Color(red: 0.07, green: 0.075, blue: 0.09)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: bodyW, height: bodyH)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 32, style: .continuous)
-                        .stroke(Color.white.opacity(0.09), lineWidth: 1)
-                )
+            Ellipse()
+                .fill(Color(red: 0.12, green: 0.44, blue: 0.96).opacity(locked ? 0.05 : 0.16))
+                .frame(width: L * 1.04, height: W * 1.7)
+                .blur(radius: 26)
+                .offset(y: W * 0.30)
 
-            // 引擎盖：车头那段单独描一圈，一眼分得清哪头是前
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.white.opacity(0.035))
-                .frame(width: bodyW * 0.82, height: bodyH * 0.15)
+            Circle()
+                .stroke(Color(red: 0.22, green: 0.58, blue: 1.0), lineWidth: 2)
+                .frame(width: W * 1.7, height: W * 1.7)
+                .scaleEffect(1 + ripple)
+                .opacity(rippleOpacity)
+        }
+    }
+
+    private func shell(L: CGFloat, W: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: W * 0.22, style: .continuous)
+                .fill(LinearGradient(
+                    colors: [paintLight.opacity(locked ? 0.90 : 1.0), paintDark],
+                    startPoint: .top, endPoint: .bottom))
+                .frame(width: L, height: W)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: W * 0.22, style: .continuous)
+                        .stroke(Color.white.opacity(0.13), lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(0.55), radius: 16, y: 9)
+
+            // 引擎盖：车头那一段单独描一圈，方向一眼分清
+            RoundedRectangle(cornerRadius: W * 0.16, style: .continuous)
+                .fill(Color.white.opacity(0.055))
+                .frame(width: L * 0.20, height: W * 0.80)
+                .overlay(
+                    RoundedRectangle(cornerRadius: W * 0.16, style: .continuous)
+                        .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                )
+                .offset(x: -L * 0.40)
+
+            // 后备箱盖
+            RoundedRectangle(cornerRadius: W * 0.15, style: .continuous)
+                .fill(Color.white.opacity(0.040))
+                .frame(width: L * 0.17, height: W * 0.82)
+                .overlay(
+                    RoundedRectangle(cornerRadius: W * 0.15, style: .continuous)
+                        .stroke(Color.white.opacity(0.11), lineWidth: 1)
+                )
+                .offset(x: L * 0.405)
+
+            // 腰线：压一条亮线出来，车身就不是一块平颜色
+            Capsule().fill(Color.white.opacity(0.14))
+                .frame(width: L * 0.58, height: 1.1)
+                .offset(y: -W * 0.30)
+            Capsule().fill(Color.white.opacity(0.14))
+                .frame(width: L * 0.58, height: 1.1)
+                .offset(y: W * 0.30)
+        }
+    }
+
+    /// 前挡、车顶、后挡。这三块不开合，只负责把车画完整
+    private func glassHouse(L: CGFloat, W: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: W * 0.10, style: .continuous)
+                .fill(Color(red: 0.048, green: 0.056, blue: 0.075))
+                .frame(width: L * 0.13, height: W * 0.74)
+                .overlay(
+                    RoundedRectangle(cornerRadius: W * 0.10, style: .continuous)
                         .stroke(Color.white.opacity(0.12), lineWidth: 1)
                 )
-                .offset(y: -bodyH * 0.365)
+                .offset(x: -L * 0.235)
 
-            // 前挡 + 后挡 + 车顶
-            VStack(spacing: bodyH * 0.03) {
-                glassRow(width: bodyW * 0.74, height: bodyH * 0.11,
-                         open: windows.frontLeft || windows.frontRight, corner: 14)
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-                    .frame(width: bodyW * 0.70, height: bodyH * 0.26)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(Color.white.opacity(0.06), lineWidth: 0.8)
-                    )
-                glassRow(width: bodyW * 0.72, height: bodyH * 0.10,
-                         open: windows.rearLeft || windows.rearRight, corner: 13)
-            }
-
-            // 四扇侧窗，位置跟车门一一对应
-            HStack(spacing: 0) {
-                sideGlass(open: windows.frontLeft)
-                Spacer()
-                sideGlass(open: windows.frontRight)
-            }
-            .frame(width: bodyW * 0.86)
-            .offset(y: -bodyH * 0.155)
-
-            HStack(spacing: 0) {
-                sideGlass(open: windows.rearLeft)
-                Spacer()
-                sideGlass(open: windows.rearRight)
-            }
-            .frame(width: bodyW * 0.84)
-            .offset(y: bodyH * 0.16)
-
-            // 门缝：门开时对应那条缝亮橙，指认是哪一扇
-            HStack(spacing: 0) {
-                doorSeam(open: doors.frontLeft || doors.generic, left: true, bodyW: bodyW, bodyH: bodyH)
-                Spacer()
-                doorSeam(open: doors.frontRight, left: false, bodyW: bodyW, bodyH: bodyH)
-            }
-            .offset(y: -bodyH * 0.155)
-        }
-    }
-
-    private func doorSeam(open: Bool, left: Bool, bodyW: CGFloat, bodyH: CGFloat) -> some View {
-        Capsule()
-            .fill(doorTint.opacity(open ? 0.95 : 0))
-            .frame(width: 3, height: bodyH * 0.235)
-            .shadow(color: doorTint.opacity(open ? 0.9 : 0), radius: 6)
-            .offset(x: left ? -bodyW * 0.5 : bodyW * 0.5)
-            .animation(.easeInOut(duration: 0.25), value: open)
-    }
-
-    private func glassRow(width: CGFloat, height: CGFloat, open: Bool, corner: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(open ? glassTint.opacity(0.34) : Color(red: 0.05, green: 0.06, blue: 0.08))
-            .frame(width: width, height: height)
-            .overlay(
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .stroke(glassTint.opacity(open ? 0.85 : 0.08), lineWidth: open ? 1.6 : 0.8)
-            )
-            .shadow(color: glassTint.opacity(open ? 0.55 : 0), radius: 9)
-            .animation(.easeInOut(duration: 0.3), value: open)
-    }
-
-    /// 一扇侧窗：窗槽常驻，玻璃按开合降下去 / 升上来。开着是亮蓝，关着几乎看不见
-    private func sideGlass(open: Bool) -> some View {
-        ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.115))
-                .frame(width: 12, height: 44)
+            RoundedRectangle(cornerRadius: W * 0.13, style: .continuous)
+                .fill(LinearGradient(
+                    colors: [Color.white.opacity(0.115), Color.white.opacity(0.035)],
+                    startPoint: .top, endPoint: .bottom))
+                .frame(width: L * 0.36, height: W * 0.70)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .stroke(Color.white.opacity(0.09), lineWidth: 0.7)
+                    RoundedRectangle(cornerRadius: W * 0.13, style: .continuous)
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
                 )
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(open ? glassTint.opacity(0.96) : Color(red: 0.15, green: 0.17, blue: 0.21))
-                .frame(width: 10, height: open ? 13 : 39)
-                .offset(y: open ? 28 : 2.5)
-                .shadow(color: glassTint.opacity(open ? 0.85 : 0), radius: 7)
+                .offset(x: L * 0.01)
+
+            RoundedRectangle(cornerRadius: W * 0.10, style: .continuous)
+                .fill(Color(red: 0.048, green: 0.056, blue: 0.075))
+                .frame(width: L * 0.12, height: W * 0.74)
+                .overlay(
+                    RoundedRectangle(cornerRadius: W * 0.10, style: .continuous)
+                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                )
+                .offset(x: L * 0.25)
         }
-        .frame(width: 12, height: 44)
-        .animation(.spring(response: 0.42, dampingFraction: 0.78), value: open)
     }
 
-    private func doorLeaf(open: Bool, left: Bool, w: CGFloat, h: CGFloat, nearTop: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
+    // MARK: 侧窗（四扇，各管各的）
+
+    private func sideWindows(L: CGFloat, W: CGFloat) -> some View {
+        ZStack {
+            windowSlot(open: windows.frontLeft, L: L, W: W)
+                .offset(x: -L * 0.082, y: -W * 0.365)
+            windowSlot(open: windows.rearLeft, L: L, W: W)
+                .offset(x: L * 0.090, y: -W * 0.365)
+            windowSlot(open: windows.frontRight, L: L, W: W)
+                .offset(x: -L * 0.082, y: W * 0.365)
+            windowSlot(open: windows.rearRight, L: L, W: W)
+                .offset(x: L * 0.090, y: W * 0.365)
+        }
+    }
+
+    /// 窗槽：关着是整块深色玻璃，开着露出黑洞＋蓝边，底下那一条是没升完的玻璃
+    private func windowSlot(open: Bool, L: CGFloat, W: CGFloat) -> some View {
+        let ww = L * 0.150
+        let wh = W * 0.170
+        return ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: wh * 0.24, style: .continuous)
+                .fill(Color(red: 0.020, green: 0.024, blue: 0.034))
+                .overlay(
+                    RoundedRectangle(cornerRadius: wh * 0.24, style: .continuous)
+                        .stroke(glassTint.opacity(open ? 0.95 : 0.10), lineWidth: open ? 1.6 : 0.8)
+                )
+                .shadow(color: glassTint.opacity(open ? 0.80 : 0), radius: 8)
+
+            RoundedRectangle(cornerRadius: wh * 0.20, style: .continuous)
+                .fill(LinearGradient(
+                    colors: open
+                        ? [glassTint, glassTint.opacity(0.55)]
+                        : [Color(red: 0.115, green: 0.128, blue: 0.162),
+                           Color(red: 0.068, green: 0.078, blue: 0.100)],
+                    startPoint: .top, endPoint: .bottom))
+                .frame(width: ww - 2.4, height: open ? wh * 0.22 : wh - 2.4)
+                .shadow(color: glassTint.opacity(open ? 0.85 : 0), radius: open ? 6 : 0)
+                .padding(.bottom, open ? 1.6 : 1.2)
+
+            if !open {
+                Capsule()
+                    .fill(Color.white.opacity(0.14))
+                    .frame(width: (ww - 2.4) * 0.58, height: 1.0)
+                    .offset(y: -wh * 0.20)
+            }
+        }
+        .frame(width: ww, height: wh)
+    }
+
+    // MARK: 车门（整块门板从车身侧边推出去）
+
+    private func doorLeaves(L: CGFloat, W: CGFloat) -> some View {
+        ZStack {
+            doorLeaf(open: doors.frontLeft || doors.generic, front: true, upper: true, L: L, W: W)
+            doorLeaf(open: doors.rearLeft, front: false, upper: true, L: L, W: W)
+            doorLeaf(open: doors.frontRight, front: true, upper: false, L: L, W: W)
+            doorLeaf(open: doors.rearRight, front: false, upper: false, L: L, W: W)
+        }
+    }
+
+    private func doorLeaf(open: Bool, front: Bool, upper: Bool, L: CGFloat, W: CGFloat) -> some View {
+        let lw = L * (front ? 0.170 : 0.176)
+        let cx = front ? -L * 0.085 : L * 0.090
+        let cy = (upper ? -1.0 : 1.0) * W * (open ? 0.548 : 0.500)
+        let lh = W * (open ? 0.115 : 0.085)
+
+        return RoundedRectangle(cornerRadius: lh * 0.28, style: .continuous)
             .fill(LinearGradient(
                 colors: open
-                    ? [doorTint.opacity(0.95), doorTint.opacity(0.62)]
-                    : [Color(red: 0.17, green: 0.18, blue: 0.21),
-                       Color(red: 0.10, green: 0.11, blue: 0.13)],
+                    ? [doorTint, doorTint.opacity(0.78)]
+                    : [Color(red: 0.172, green: 0.183, blue: 0.216),
+                       Color(red: 0.146, green: 0.156, blue: 0.186)],
                 startPoint: .top, endPoint: .bottom))
             .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .stroke(Color.white.opacity(open ? 0.55 : 0.10), lineWidth: open ? 1.4 : 0.8)
+                RoundedRectangle(cornerRadius: lh * 0.28, style: .continuous)
+                    .stroke(Color.white.opacity(open ? 0.92 : 0.09), lineWidth: open ? 1.2 : 0.7)
             )
-            .shadow(color: doorTint.opacity(open ? 0.65 : 0), radius: 9)
-            .frame(width: w * 0.11, height: h * 0.235)
-            .offset(x: left ? -(w * 0.5 + w * 0.035) : (w * 0.5 + w * 0.035),
-                    y: nearTop ? -h * 0.155 : h * 0.155)
-            .rotationEffect(.degrees(open ? (left ? -62 : 62) : 0),
-                            anchor: .top)
-            .animation(.spring(response: 0.55, dampingFraction: 0.72), value: open)
-    }
-
-    private func wheels(bodyW: CGFloat, bodyH: CGFloat) -> some View {
-        ZStack {
-            wheel(bodyW: bodyW, bodyH: bodyH, x: -1, y: -1)
-            wheel(bodyW: bodyW, bodyH: bodyH, x: 1, y: -1)
-            wheel(bodyW: bodyW, bodyH: bodyH, x: -1, y: 1)
-            wheel(bodyW: bodyW, bodyH: bodyH, x: 1, y: 1)
-        }
-    }
-
-    private func wheel(bodyW: CGFloat, bodyH: CGFloat, x: CGFloat, y: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(Color(red: 0.09, green: 0.095, blue: 0.105))
             .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .stroke(Color.white.opacity(0.08), lineWidth: 0.8)
+                // 开门时压一道深色内衬，看着像门板有厚度，不是一张贴纸
+                RoundedRectangle(cornerRadius: lh * 0.22, style: .continuous)
+                    .fill(Color.black.opacity(open ? 0.20 : 0))
+                    .frame(height: lh * 0.42)
+                    .padding(.horizontal, lw * 0.13)
             )
-            .frame(width: bodyW * 0.13, height: bodyH * 0.105)
-            .offset(x: x * (bodyW * 0.5 + bodyW * 0.015), y: y * bodyH * 0.27)
+            .frame(width: lw, height: lh)
+            .shadow(color: doorTint.opacity(open ? 0.85 : 0), radius: open ? 9 : 0)
+            .offset(x: cx, y: cy)
     }
 
-    /// 前灯（暖白，车头）
-    private func lamps(bodyW: CGFloat, bodyH: CGFloat) -> some View {
-        HStack(spacing: bodyW * 0.40) {
-            lamp
-            lamp
+    // MARK: 轮与灯
+
+    private func wheels(L: CGFloat, W: CGFloat) -> some View {
+        ZStack {
+            wheel(L: L, W: W, x: -1, y: -1)
+            wheel(L: L, W: W, x: -1, y: 1)
+            wheel(L: L, W: W, x: 1, y: -1)
+            wheel(L: L, W: W, x: 1, y: 1)
         }
-        .offset(y: -bodyH * 0.425)
     }
 
-    private var lamp: some View {
-        Capsule()
-            .fill(Color(red: 1.0, green: 0.96, blue: 0.86).opacity(beam ? 0.98 : 0.55))
-            .frame(width: 26, height: 8)
-            .shadow(color: Color(red: 1.0, green: 0.94, blue: 0.78).opacity(beam ? 0.85 : 0.25),
-                    radius: beam ? 12 : 4)
+    private func wheel(L: CGFloat, W: CGFloat, x: CGFloat, y: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: W * 0.06, style: .continuous)
+            .fill(Color(red: 0.068, green: 0.073, blue: 0.084))
+            .overlay(
+                RoundedRectangle(cornerRadius: W * 0.06, style: .continuous)
+                    .stroke(Color.white.opacity(0.16), lineWidth: 0.9)
+            )
+            .frame(width: L * 0.135, height: W * 0.10)
+            .offset(x: x * L * 0.30, y: y * W * 0.535)
     }
 
-    /// 尾灯（红，车尾）。前后灯颜色不同，方向就不会看错
-    private func tailLamps(bodyW: CGFloat, bodyH: CGFloat) -> some View {
-        HStack(spacing: bodyW * 0.44) {
-            tailLamp
-            tailLamp
+    private func lamps(L: CGFloat, W: CGFloat) -> some View {
+        ZStack {
+            lamp(color: Color(red: 1.0, green: 0.96, blue: 0.86), w: 0.036, h: 0.115, L: L, W: W)
+                .offset(x: -L * 0.478, y: -W * 0.30)
+            lamp(color: Color(red: 1.0, green: 0.96, blue: 0.86), w: 0.036, h: 0.115, L: L, W: W)
+                .offset(x: -L * 0.478, y: W * 0.30)
+            lamp(color: Color(red: 0.97, green: 0.24, blue: 0.21), w: 0.030, h: 0.135, L: L, W: W)
+                .offset(x: L * 0.482, y: -W * 0.295)
+            lamp(color: Color(red: 0.97, green: 0.24, blue: 0.21), w: 0.030, h: 0.135, L: L, W: W)
+                .offset(x: L * 0.482, y: W * 0.295)
         }
-        .offset(y: bodyH * 0.425)
     }
 
-    private var tailLamp: some View {
+    private func lamp(color: Color, w: CGFloat, h: CGFloat, L: CGFloat, W: CGFloat) -> some View {
         Capsule()
-            .fill(Color(red: 0.96, green: 0.24, blue: 0.22).opacity(beam ? 0.95 : 0.55))
-            .frame(width: 22, height: 7)
-            .shadow(color: Color(red: 1.0, green: 0.22, blue: 0.18).opacity(beam ? 0.8 : 0.28),
-                    radius: beam ? 10 : 4)
+            .fill(color.opacity(beam ? 1.0 : 0.66))
+            .frame(width: L * w, height: W * h)
+            .shadow(color: color.opacity(beam ? 0.9 : 0.30), radius: beam ? 11 : 5)
     }
 
-    private func lockBadge() -> some View {
+    private func lockBadge(L: CGFloat, W: CGFloat) -> some View {
         ZStack {
             Circle()
                 .fill(locked
-                      ? Color(red: 0.17, green: 0.19, blue: 0.23)
+                      ? Color(red: 0.170, green: 0.190, blue: 0.230)
                       : Color(red: 0.10, green: 0.55, blue: 0.36))
-                .frame(width: 36, height: 36)
-                .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 1))
+                .frame(width: 30, height: 30)
+                .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                .shadow(color: locked ? .clear : Color(red: 0.10, green: 0.85, blue: 0.52).opacity(0.65),
+                        radius: 9)
             Image(systemName: locked ? "lock.fill" : "lock.open.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white.opacity(0.94))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.white.opacity(0.96))
         }
-        .animation(.easeInOut(duration: 0.25), value: locked)
-        // 整台车为了横着摆转了 -90°，锁徽标得转回来，不然是把锁躺倒着放
-        .rotationEffect(.degrees(90))
+        .offset(x: -L * 0.46, y: W * 0.78)
     }
 
     // MARK: 动效
 
     private func pulse() {
         ripple = 0.02
-        rippleOpacity = 0.85
+        rippleOpacity = 0.80
         withAnimation(.easeOut(duration: 0.9)) {
             ripple = 0.55
             rippleOpacity = 0
         }
         beam = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { beam = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { beam = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.50) { beam = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { beam = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { beam = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.52) { beam = false }
     }
 }
