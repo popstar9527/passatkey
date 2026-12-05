@@ -43,6 +43,8 @@ struct RootView: View {
     @State private var quickClimateOn: Bool?
     /// 左区设定温度，只用来判「这一下是制冷还是制热」
     @State private var acSetTemp: Double?
+    /// 压缩机状态，只读。协议里没有单控压缩机的指令
+    @State private var acCompressor: Bool?
     /// 快速冷热正在跑哪一颗：0 制冷、1 制热。要连发三条，必须自己占一个状态位
     @State private var quickTask: Int?
     /// 刚发完指令的这十几秒里，别让回读把按钮翻回去。
@@ -864,14 +866,26 @@ struct RootView: View {
         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 
-    /// 温度行里的 AC 开关：跟上面那颗「空调」是同一条指令、同一个状态，
-    /// 协议里没有独立的压缩机指令（官方也只发 openAirConditioner / closeAirConditioner），
-    /// 所以这里不做两套状态，只是把开关搬到温度旁边，调温度时顺手能开关。
+    /// 温度行里的 AC：读压缩机真实位，点它只动压缩机、不动空调总开关。
+    /// 12-05 把官方协议翻完了 —— 没有单控压缩机的指令。
+    ///   · 05 02 00 / 05 02 01 全回 11300022「不支持该车控指令」
+    ///   · 05 01 03 / 04 / 05 同样被拒
+    ///   · 05 01 02 受理但车端一个字节都不动，是条死指令
+    ///   · detail 里 commandPreconditionList 只列了 9 条 alias，也没有压缩机
+    /// 车端压缩机就是看设定温度：15℃ → im[9]=0x57（bit4 亮），24℃ / 30℃ → 0x47（bit4 灭）。
+    /// 所以这里点一下就是把温度压到 16℃ 或抬到 24℃，空调零部件全程不关。
     private func acChip(idling: Bool) -> some View {
-        let on = climateOn == true
+        let cooling = acCompressor == true
+        let acRunning = climateOn == true
         let running = busy == .climateOn || busy == .climateOff
         return Button {
-            fire(on ? .climateOff : .climateOn)
+            if !acRunning {
+                fire(.climateOn)
+            } else if cooling {
+                setTemp(24.0)
+            } else {
+                setTemp(16.0)
+            }
         } label: {
             VStack(spacing: 0) {
                 Group {
@@ -882,15 +896,15 @@ struct RootView: View {
                     }
                 }
                 .frame(height: 17)
-                Text(on ? "开" : "关")
+                Text(cooling ? "制冷" : "停")
                     .font(.system(size: 8, weight: .semibold, design: .rounded))
                     .opacity(0.85)
             }
-            .foregroundColor(on ? .white : .secondary)
+            .foregroundColor(cooling ? .white : .secondary)
             .frame(width: 44, height: 38)
             .background(
                 RoundedRectangle(cornerRadius: 11)
-                    .fill(on ? Color.accentColor : Color.gray.opacity(0.15))
+                    .fill(cooling ? Color.accentColor : Color.gray.opacity(0.15))
             )
         }
         .buttonStyle(.plain)
@@ -1867,6 +1881,7 @@ struct RootView: View {
                     holdUntil = nil
                     if let v = im.engineOn { engineOn = v }
                     if let v = im.acOn { climateOn = v }
+                    acCompressor = im.acCompressor
                     if let v = im.quickClimate { quickClimateOn = v }
                     if let t = im.acLeftTemp { acSetTemp = t }
                     if let lk = im.locked { status.locked = lk }
@@ -1946,6 +1961,7 @@ struct RootView: View {
                     acSetTemp = v
                     if let e = im.engineOn { engineOn = e }
                     if let a = im.acOn { climateOn = a }
+                    acCompressor = im.acCompressor
                     if let q = im.quickClimate { quickClimateOn = q }
                     if let lk = im.locked { status.locked = lk }
                 }
@@ -1968,6 +1984,7 @@ struct RootView: View {
         applyDoors(im.doorMask)
         if let v = im.engineOn { engineOn = v }
         if let v = im.acOn { climateOn = v }
+        acCompressor = im.acCompressor
         if let v = im.quickClimate { quickClimateOn = v }
         if let t = im.acLeftTemp { acSetTemp = t }
     }
@@ -1997,7 +2014,7 @@ struct RootView: View {
     ///   [8] & 0x3C   四个车窗，开窗指令发完实测 0x3C（四扇全开），关窗回 0x00
     ///   [8] & 0x40   尾门开
     ///   [9] & 0x70   空调开着（实测 0x37 设过温度 / 0x47 制热 / 0x67 / 0x77 全是开，只有 0x07 是关）
-    ///   [9] & 0x20   A/C 压缩机瞬态，制冷才亮，过一会儿自己掉，不能当开关判据
+    ///   [9] & 0x10   A/C 压缩机真值：实测 15℃ → 0x57 亮，24℃ / 30℃ → 0x47 灭
     ///   [10] [11]    左/右设定温度 x0.5；0x1e=15℃ 打到最低，0x47=35.5℃ 打到最高
     ///   [12]         0x08 空调关 / 0x07 空调开
     ///   [13] & 0x10  上锁位：0x30 上锁 / 0x20 未锁（远程启动会真解锁，这一位跟着掉）
@@ -2006,6 +2023,8 @@ struct RootView: View {
         var engineOn: Bool?
         var trunkOpen: Bool?
         var acOn: Bool?
+        /// 压缩机在不在转。远程协议没有独立的压缩机指令，这一位只能读
+        var acCompressor: Bool?
         var quickClimate: Bool?
         var acLeftTemp: Double?
         var acRightTemp: Double?
@@ -2034,6 +2053,9 @@ struct RootView: View {
         // 空调判据要认 0x70 整片：实测 0x37（设过温度）/ 0x47（制热）/ 0x67 / 0x77 都是开着，
         // 只有 0x07 是全关。只认 0x40 会在「刚设完温度」时误判成关。
         out.acOn = (b[9] & 0x70) != 0
+        // 实测 12-05：设 15℃ → 0x57（这一位亮），设 24℃ / 30℃ → 0x47（灭）。
+        // 0x20 才是瞬态位，别拿来当压缩机判据。
+        out.acCompressor = (b[9] & 0x10) != 0
         out.quickClimate = (b[9] & 0x70) != 0
         if b[10] > 0 { out.acLeftTemp = Double(b[10]) * 0.5 }
         if b[11] > 0 { out.acRightTemp = Double(b[11]) * 0.5 }
@@ -2105,6 +2127,7 @@ struct RootView: View {
                     if !holding {
                         if let v = im.engineOn { engineOn = v }
                         if let v = im.acOn { climateOn = v }
+                        acCompressor = im.acCompressor
                         if let v = im.quickClimate { quickClimateOn = v }
                         if let t = im.acLeftTemp { acSetTemp = t }
                     }
