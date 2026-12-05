@@ -1711,7 +1711,10 @@ struct RootView: View {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             guard let pair = try? await NokeyClient.shared.vehicleStateRenewing(cred) else { continue }
             let im = readIM(pair.0.raw)
-            await MainActor.run { applyWindows(im.windowMask) }
+            await MainActor.run {
+                applyWindows(im.windowMask)
+                applyDoors(im.doorMask)
+            }
             let now: Bool?
             switch action {
             case .engineOn, .engineOff: now = im.engineOn
@@ -1746,9 +1749,10 @@ struct RootView: View {
         if status.odometerKm == nil { status = parsed }
         let im = readIM(raw)
         if let lk = im.locked { status.locked = lk }
-        applyWindows(im.windowMask)
-        if let v = im.engineOn { engineOn = v }
         if let v = im.trunkOpen { trunkOpen = v }
+        applyWindows(im.windowMask)
+        applyDoors(im.doorMask)
+        if let v = im.engineOn { engineOn = v }
         if let v = im.acOn { climateOn = v }
         if let v = im.quickClimate { quickClimateOn = v }
         if let t = im.acLeftTemp { acSetTemp = t }
@@ -1772,6 +1776,9 @@ struct RootView: View {
 
     /// imStateData 16 字节实测标定（2026-12-05 凌晨逐条发指令核对，全程真实车端回读）：
     ///   [6]          终端序号，一直递增，不是状态，必须跳过
+    ///   [7] & 0x0F   四个车门：bit0 左前 / bit1 右前 / bit2 左后 / bit3 右后（2026-12-05 早上实测：
+    ///                开左前门 [7] 0x00→0x01，开右后门 0x00→0x08，关回 0x00）
+    ///                全关且锁车休眠时 [7] 是 0xF0，所以必须只取低四位，别整字节判
     ///   [8] & 0x03   引擎：0x00 熄火 / 0x02 远程启动运转（不是 0x03！按 ==0x03 判会把启动读成熄火）
     ///   [8] & 0x3C   四个车窗，开窗指令发完实测 0x3C（四扇全开），关窗回 0x00
     ///   [8] & 0x40   尾门开
@@ -1780,7 +1787,6 @@ struct RootView: View {
     ///   [10] [11]    左/右设定温度 x0.5；0x1e=15℃ 打到最低，0x47=35.5℃ 打到最高
     ///   [12]         0x08 空调关 / 0x07 空调开
     ///   [13] & 0x10  上锁位：0x30 上锁 / 0x20 未锁（远程启动会真解锁，这一位跟着掉）
-    /// 车门那四位在这 16 字节里没有，官方是靠宏观状态帧（176 字节）报的，HTTP 拿不到。
     private struct IMState {
         var locked: Bool?
         var engineOn: Bool?
@@ -1791,6 +1797,8 @@ struct RootView: View {
         var acRightTemp: Double?
         /// 车窗位掩码，bit0 左前 / bit1 右前 / bit2 左后 / bit3 右后。-1 表示这一帧没读到
         var windowMask: Int = -1
+        /// 车门位掩码，bit0 左前 / bit1 右前 / bit2 左后 / bit3 右后。-1 表示没读到
+        var doorMask: Int = -1
     }
 
     private func readIM(_ raw: String) -> IMState {
@@ -1807,6 +1815,7 @@ struct RootView: View {
         // 以前只认 0x03，一启动就落进 default 不赋值，按钮保持熄火态——「引擎开了按钮却灭」就是这么来的。
         out.engineOn = (b[8] & 0x03) != 0
         out.windowMask = Int((b[8] & 0x3C) >> 2)
+        out.doorMask = Int(b[7] & 0x0F)
         out.trunkOpen = (b[8] & 0x40) != 0
         // 空调判据只认 0x40：0x20 是压缩机瞬态，制热压根不亮，制冷也会自己掉
         out.acOn = (b[9] & 0x40) != 0
@@ -1823,6 +1832,16 @@ struct RootView: View {
                                      frontRight: (mask & 2) != 0,
                                      rearLeft: (mask & 4) != 0,
                                      rearRight: (mask & 8) != 0)
+    }
+
+    /// 车门掩码落到动画上，四扇门会在车身上真的转开
+    private func applyDoors(_ mask: Int) {
+        guard mask >= 0 else { return }
+        status.doors = DoorState(frontLeft: (mask & 1) != 0,
+                                 frontRight: (mask & 2) != 0,
+                                 rearLeft: (mask & 4) != 0,
+                                 rearRight: (mask & 8) != 0,
+                                 trunk: trunkOpen == true)
     }
 
     /// 查失败也记一行，免得界面上什么都不出现，看不出卡在哪
@@ -1867,6 +1886,7 @@ struct RootView: View {
                     let holding = holdUntil.map { $0 > Date() } ?? false
                     if let v = im.trunkOpen { trunkOpen = v }
                     applyWindows(im.windowMask)
+                    applyDoors(im.doorMask)
                     if !holding {
                         if let v = im.engineOn { engineOn = v }
                         if let v = im.acOn { climateOn = v }
