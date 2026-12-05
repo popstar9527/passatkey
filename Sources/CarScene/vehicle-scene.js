@@ -179,7 +179,7 @@
   const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.target===mounted){intersecting=entry.isIntersecting;if(intersecting)invalidate();else{cancelAnimationFrame(frame);frame=0;}}});
   const resizeObserver=new ResizeObserver(()=>resize());
   function reset(){yaw=-.62;pitch=.28;yawVelocity=pitchVelocity=0;resize();}
-  function view(name){yaw=({front:0,rear:Math.PI,left:-Math.PI/2,right:Math.PI/2})[name]??-.62;pitch=name==='top'?1.12:.28;yawVelocity=pitchVelocity=0;invalidate();}
+  function view(name){yaw=({front:0,rear:Math.PI,left:-Math.PI/2,right:Math.PI/2,hero:1.27})[name]??-.62;pitch=name==='top'?1.12:(name==='hero'?.26:.28);yawVelocity=pitchVelocity=0;invalidate();}
   function observe(next){observer.disconnect();resizeObserver.disconnect();observer.observe(next);resizeObserver.observe(next);}
   const originalMount=mount;mount=(next,enabled=true)=>{originalMount(next,enabled);observe(next);};mount(host);
   return Object.freeze({mount,setVisible,update,reset,view,zoom:delta=>{distance=T.MathUtils.clamp(distance+delta,5.5,12);invalidate();},diagnostics:()=>({tier:software?'software':'standard',draws,scheduled:!!frame,visible,intersecting,lost,meshes:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,yaw,pitch,distance,parts:Object.fromEntries(Object.entries(parts).map(([id,p])=>[id,{target:p.target,current:p.current}]))})});

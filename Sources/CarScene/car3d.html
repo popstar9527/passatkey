@@ -67,6 +67,7 @@
     }
     if (!scene) { fail(); return; }
     try { scene.reset(); } catch (e) {}
+    try { scene.view('hero'); } catch (e) {}
     applyState();
   }
 
