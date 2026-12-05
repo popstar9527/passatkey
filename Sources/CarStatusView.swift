@@ -318,8 +318,8 @@ struct CarStatusView: View {
                 .foregroundColor(.white.opacity(0.94))
         }
         .animation(.easeInOut(duration: 0.25), value: locked)
-        // 整台车为了横着摆转了 90°，锁徽标得转回来，不然是把锁躺倒着放
-        .rotationEffect(.degrees(-90))
+        // 整台车为了横着摆转了 -90°，锁徽标得转回来，不然是把锁躺倒着放
+        .rotationEffect(.degrees(90))
     }
 
     // MARK: 动效

@@ -517,7 +517,7 @@ struct RootView: View {
                           windows: status.windows,
                           locked: isLocked)
                 .frame(width: 320, height: 320)
-                .rotationEffect(.degrees(90))
+                .rotationEffect(.degrees(-90))
                 .frame(height: 158)
                 .padding(.top, 8)
                 .padding(.bottom, 28)
