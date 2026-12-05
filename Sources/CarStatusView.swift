@@ -90,7 +90,7 @@ struct CarStatusView: View {
                 doorLeaves(L: L, W: W)
                 wheels(L: L, W: W)
                 lamps(L: L, W: W)
-                lockBadge(L: L, W: W)
+                lockBadge
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
@@ -329,7 +329,8 @@ struct CarStatusView: View {
             .shadow(color: color.opacity(beam ? 0.9 : 0.30), radius: beam ? 11 : 5)
     }
 
-    private func lockBadge(L: CGFloat, W: CGFloat) -> some View {
+    /// 锁徽标就摆在车身正中间：整车是横向的，锁不跟着转，位置也不动
+    private var lockBadge: some View {
         ZStack {
             Circle()
                 .fill(locked
@@ -343,7 +344,6 @@ struct CarStatusView: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(.white.opacity(0.96))
         }
-        .offset(x: -L * 0.46, y: W * 0.78)
     }
 
     // MARK: 动效
