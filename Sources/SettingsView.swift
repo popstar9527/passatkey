@@ -19,6 +19,10 @@ struct SettingsView: View {
     @AppStorage("svw.passatkey.autoRefresh") private var autoRefresh = true
     @State private var pulling = false
     @State private var pullNote: String?
+    @State private var checking = false
+    @State private var latestVersion: String?
+    @State private var latestURL: String?
+    @State private var updateNote: String?
 
     /// 高级设置不摆在明面上：1.2 秒内连点三次才展开。
     /// 展开后再点一下直接收起，不用再点三次。
@@ -87,6 +91,49 @@ struct SettingsView: View {
                              : "还没跑过")
                             .font(.caption2)
                             .foregroundColor(.secondary)
+                    }
+                }
+
+                Section(header: Text("版本"), footer: Text(updateFooter)) {
+                    HStack {
+                        Text("当前版本")
+                        Spacer()
+                        Text(Self.appVersion)
+                            .font(.system(.footnote, design: .monospaced))
+                            .foregroundColor(.secondary)
+                    }
+                    Button {
+                        checkUpdate()
+                    } label: {
+                        HStack {
+                            Label(checking ? "正在查…" : "检查更新",
+                                  systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            if checking {
+                                ProgressView().scaleEffect(0.7)
+                            } else if let v = latestVersion, Self.isNewer(v, than: Self.appVersion) {
+                                Text("v\(v)")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundColor(.orange)
+                            }
+                        }
+                    }
+                    .disabled(checking)
+
+                    if let v = latestVersion,
+                       Self.isNewer(v, than: Self.appVersion),
+                       let link = latestURL {
+                        Button {
+                            install(link)
+                        } label: {
+                            HStack {
+                                Label("下载并安装 v\(v)", systemImage: "square.and.arrow.down")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
                     }
                 }
 
@@ -248,6 +295,91 @@ struct SettingsView: View {
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    // MARK: 版本与更新
+
+    private static var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "—"
+    }
+
+    /// 逐段比数字：1.10.10 必须大于 1.10.9，按字符串比会错
+    private static func isNewer(_ a: String, than b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }
+        let y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let l = i < x.count ? x[i] : 0
+            let r = i < y.count ? y[i] : 0
+            if l != r { return l > r }
+        }
+        return false
+    }
+
+    private var updateFooter: String {
+        if checking { return "正在问 GitHub 有没有新包…" }
+        if let note = updateNote { return note }
+        return "查的是 GitHub 上的最新 Release。点「下载并安装」会先请手机上的巨魔（TrollStore）直接装；没装巨魔就跳浏览器下载 IPA，再自己装。"
+    }
+
+    private func checkUpdate() {
+        guard !checking else { return }
+        Haptics.tap()
+        self.checking = true
+        self.updateNote = nil
+        guard let url = URL(string: "https://api.github.com/repos/popstar9527/passatkey/releases/latest") else {
+            self.checking = false
+            self.updateNote = "地址写错了"
+            return
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 15
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.setValue("PassatKey", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { data, _, error in
+            DispatchQueue.main.async {
+                self.checking = false
+                guard let data = data,
+                      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let tag = obj["tag_name"] as? String else {
+                    self.updateNote = error == nil
+                        ? "GitHub 没给正常回包"
+                        : "连不上 GitHub，检查一下网络或代理"
+                    return
+                }
+                let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+                self.latestVersion = v
+                if let assets = obj["assets"] as? [[String: Any]],
+                   let ipa = assets.first(where: {
+                       ($0["name"] as? String)?.lowercased().hasSuffix(".ipa") == true
+                   }),
+                   let link = ipa["browser_download_url"] as? String {
+                    self.latestURL = link
+                } else {
+                    self.latestURL = "https://github.com/popstar9527/passatkey/releases/tag/\(tag)"
+                }
+                let fresh = Self.isNewer(v, than: Self.appVersion)
+                self.updateNote = fresh
+                    ? "发现 v\(v)，你现在是 \(Self.appVersion)"
+                    : "已是最新（v\(v)）"
+                if fresh { Haptics.success() }
+            }
+        }.resume()
+    }
+
+    /// 先请巨魔直接装，装不上就退到浏览器下载
+    private func install(_ link: String) {
+        Haptics.tap()
+        let encoded = link.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? link
+        let plain = URL(string: link)
+        if let troll = URL(string: "apple-magnifier://install?url=\(encoded)") {
+            UIApplication.shared.open(troll, options: [:]) { ok in
+                if !ok, let plain = plain {
+                    UIApplication.shared.open(plain)
+                }
+            }
+        } else if let plain = plain {
+            UIApplication.shared.open(plain)
+        }
     }
 
     /// 主动向服务端要一次控车能力表，能解析出 commandValue 就补进凭据。
