@@ -520,9 +520,8 @@ struct RootView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            CarStatusView(doors: status.doors,
-                          windows: status.windows,
-                          locked: isLocked)
+            CarSceneView(doors: status.doors,
+                         windows: status.windows)
                 .frame(height: 198)
                 .padding(.top, 2)
                 .padding(.bottom, 26)
@@ -535,6 +534,17 @@ struct RootView: View {
                            endPoint: .bottom)
         )
         .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .topLeading) {
+            Image(systemName: isLocked ? "lock.fill" : "lock.open.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(isLocked
+                                 ? .white.opacity(0.92)
+                                 : Color(red: 1.0, green: 0.72, blue: 0.28))
+                .padding(8)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 0.6))
+                .padding(10)
+        }
         .overlay(alignment: .topTrailing) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { showHero = false }

@@ -26,8 +26,9 @@
 <body>
 <div id="host"></div>
 <div id="fail">3D 车模没起来，下拉刷新车况试试</div>
-<script src="three.min.js"></script>
-<script src="vehicle-scene.js"></script>
+<script src="three147.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="carcar.js"></script>
 <script>
 (function () {
   var scene = null;
@@ -44,12 +45,23 @@
     for (var key in state) {
       payload[key] = { active: state[key] === true };
     }
-    try { scene.update(payload, { isDark: true }); } catch (e) {}
+    try { scene.update(payload); } catch (e) {}
+  }
+
+  // 调试用：car3d.html?frontLeftDoor=1&frontLeftWindow=1，没有参数时什么都不做
+  function readDebugParams() {
+    var s = (location.search || "").replace(/^\?/, "");
+    if (!s) return;
+    s.split("&").forEach(function (kv) {
+      var p = kv.split("=");
+      if (!p[0]) return;
+      state[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || "") === "1";
+    });
   }
 
   function boot() {
     if (booted) return;
-    if (!window.THREE || !window.VehicleScene) return;
+    if (!window.THREE || !window.THREE.GLTFLoader || !window.VehicleScene) return;
     booted = true;
     try {
       scene = VehicleScene.create({
@@ -66,7 +78,7 @@
       return;
     }
     if (!scene) { fail(); return; }
-    try { scene.reset(); } catch (e) {}
+    readDebugParams();
     try { scene.view('hero'); } catch (e) {}
     applyState();
   }
