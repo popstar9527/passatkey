@@ -32,7 +32,6 @@ struct RootView: View {
     @State private var online: Int?
     @State private var lastTalk: Date?
     @State private var vehicles: [VehicleSummary] = []
-    @AppStorage("svw.passatkey.compact") private var compact = false
     @AppStorage("svw.passatkey.showHero") private var showHero = true
     // 车端真实状态还没解出来（pstateData / imStateData 的位序没标定），
     // 所以这几个开关一律从「未知」开始，不发亮、不假装知道。
@@ -311,7 +310,7 @@ struct RootView: View {
             VStack(spacing: 14) {
                 header
 
-                if showHero && !compact { hero }
+                if showHero { hero }
 
                 fuelCard
 
@@ -322,9 +321,7 @@ struct RootView: View {
                 controlCard
                 climateCard
                 shareCard
-                if !compact {
-                    placeCards
-                }
+                placeCards
                 signCard
             }
             .padding(.horizontal, 16)
@@ -521,8 +518,8 @@ struct RootView: View {
                           locked: isLocked)
                 .frame(width: 320, height: 320)
                 .rotationEffect(.degrees(90))
-                .frame(height: 132)
-                .padding(.top, 6)
+                .frame(height: 158)
+                .padding(.top, 8)
 
         }
         .background(
@@ -656,7 +653,7 @@ struct RootView: View {
     private var doorsLine: String {
         var parts: [String] = [isLocked ? "已上锁" : "已解锁"]
         parts.append(status.doors.anyOpen ? status.doors.summary : "车门全关")
-        if status.windows.openCount > 0 { parts.append(status.windows.summary) }
+        parts.append(status.windows.detail)
         return parts.joined(separator: " · ")
     }
 

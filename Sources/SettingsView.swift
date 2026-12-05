@@ -9,15 +9,39 @@ struct SettingsView: View {
     @State private var draft = EndpointConfig()
     @State private var cred = NokeyCredential()
     @State private var showAdvanced = false
+    @State private var advancedTaps = 0
+    @State private var advancedTimer: DispatchWorkItem?
     @State private var copied: String?
     @AppStorage("svw.passatkey.showHero") private var showHero = true
-    @AppStorage("svw.passatkey.compact") private var compactMode = false
     @AppStorage("svw.passatkey.autoSign") private var autoSign = true
     @AppStorage("svw.passatkey.bgRefresh") private var bgRefresh = true
     @AppStorage("svw.passatkey.bgLast") private var bgLast = 0.0
     @AppStorage("svw.passatkey.autoRefresh") private var autoRefresh = true
     @State private var pulling = false
     @State private var pullNote: String?
+
+    /// 高级设置不摆在明面上：1.2 秒内连点三次才展开。
+    /// 展开后再点一下直接收起，不用再点三次。
+    private func advancedTap() {
+        if showAdvanced {
+            withAnimation { showAdvanced = false }
+            advancedTaps = 0
+            advancedTimer?.cancel()
+            return
+        }
+        Haptics.tap()
+        advancedTaps += 1
+        advancedTimer?.cancel()
+        let work = DispatchWorkItem { advancedTaps = 0 }
+        advancedTimer = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+        if advancedTaps >= 3 {
+            advancedTimer?.cancel()
+            advancedTaps = 0
+            Haptics.success()
+            withAnimation { showAdvanced = true }
+        }
+    }
 
     /// 「查车况」走的是 getVehicleState，不是指令，别混进编码表里
     private var commandCases: [CarAction] { CarAction.allCases.filter { $0 != .status } }
@@ -66,18 +90,6 @@ struct SettingsView: View {
                     }
                 }
 
-                Section(header: Text("页面"),
-                        footer: Text("精简模式只留四颗常用按钮和签到卡，3D 车模、车况四宫格、更多功能都收起来。")) {
-                    Toggle(isOn: $compactMode) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("精简模式")
-                            Text("只要车控和签到")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-
                 Section(header: Text("车辆动画"),
                         footer: Text("3D 车模整个下掉了，包体也小了一圈。现在首页这张是纯 SwiftUI 画的俯视车：锁上/解锁会闪一下灯并带一圈脉冲，四扇门按真实状态向外转开，车窗开了会亮窗。")) {
                     Toggle(isOn: $showHero) {
@@ -92,11 +104,14 @@ struct SettingsView: View {
 
                 Section {
                     Button {
-                        withAnimation { showAdvanced.toggle() }
+                        advancedTap()
                     } label: {
                         HStack {
                             Label("高级设置", systemImage: "slider.horizontal.3")
                             Spacer()
+                            Text(showAdvanced ? "已展开" : "连点三次")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
                             Image(systemName: showAdvanced ? "chevron.up" : "chevron.down")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
@@ -114,7 +129,7 @@ struct SettingsView: View {
                         }
                     }
                 } footer: {
-                    Text("钥匙服务器、指令编码、执行记录都收在这里，首页不再摆这些。")
+                    Text("钥匙服务器、指令编码、执行记录都收在这里。1.2 秒内连续点三次才展开，免得误触；展开后再点一下收起。")
                 }
 
                 if showAdvanced {
