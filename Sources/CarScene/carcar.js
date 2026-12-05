@@ -50,7 +50,7 @@
     var camera = new THREE.PerspectiveCamera(31, 1, 0.1, 120);
 
     // 三点布光：车漆是金属漆，没有环境贴图会发死，靠这几盏把高光撑起来
-    scene.add(new THREE.HemisphereLight(0xdce8ff, 0x141a24, 1.25));
+    scene.add(new THREE.HemisphereLight(0xdce8ff, 0x10151c, 0.72));
     var key = new THREE.DirectionalLight(0xffffff, 2.15);
     key.position.set(4.5, 9, 6.5);
     scene.add(key);
@@ -60,6 +60,41 @@
     var rim = new THREE.DirectionalLight(0xffffff, 1.15);
     rim.position.set(-1, 4, -9);
     scene.add(rim);
+
+    // 黑车漆是金属漆，没有环境反射就是一团死黑。这里用 PMREM 从一个自建的
+    // 盒子房间烘一张环境贴图：深色墙面 + 头顶冷光 + 一侧亮面，够撑出高光带了。
+    (function buildEnv() {
+      try {
+        var pm = new THREE.PMREMGenerator(renderer);
+        var room = new THREE.Scene();
+        room.add(new THREE.Mesh(
+          new THREE.BoxGeometry(44, 26, 44),
+          new THREE.MeshBasicMaterial({ color: 0x161c26, side: THREE.BackSide })
+        ));
+        var top = new THREE.Mesh(
+          new THREE.PlaneGeometry(30, 30),
+          new THREE.MeshBasicMaterial({ color: 0x9fb8e8 })
+        );
+        top.position.set(0, 12.4, 0);
+        top.rotation.x = Math.PI / 2;
+        room.add(top);
+        var side = new THREE.Mesh(
+          new THREE.PlaneGeometry(26, 12),
+          new THREE.MeshBasicMaterial({ color: 0x7c8aa6 })
+        );
+        side.position.set(0, 3, -21.6);
+        room.add(side);
+        var side2 = new THREE.Mesh(
+          new THREE.PlaneGeometry(20, 9),
+          new THREE.MeshBasicMaterial({ color: 0x3d4a60 })
+        );
+        side2.position.set(-21.6, 3, 0);
+        side2.rotation.y = Math.PI / 2;
+        room.add(side2);
+        scene.environment = pm.fromScene(room, 0.035).texture;
+        pm.dispose();
+      } catch (e) {}
+    })();
 
     var root = new THREE.Group();
     root.rotation.y = -Math.PI / 2;
@@ -173,6 +208,28 @@
         var mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
         mats.forEach(function (mat) {
           if (!mat) return;
+          var nm = String(mat.name || '');
+          // 车漆按第三方包那台黑车来：深炭黑金属漆，靠方向光拉出高光带
+          if (nm === 'carpaint') {
+            if (mat.color) mat.color.setHex(0x0a0c10);
+            if (mat.metalness !== undefined) mat.metalness = 0.78;
+            if (mat.roughness !== undefined) mat.roughness = 0.34;
+            if (mat.clearcoat !== undefined) {
+              mat.clearcoat = 1.0;
+              mat.clearcoatRoughness = 0.08;
+            }
+            if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 1.1;
+            mat.needsUpdate = true;
+            return;
+          }
+          // 后视镜壳跟车漆一起变黑，不然黑车上挂两个白耳朵
+          if (nm === 'VW_MI_Mirror_004') {
+            if (mat.color) mat.color.setHex(0x1b1f26);
+            if (mat.metalness !== undefined) mat.metalness = 0.45;
+            if (mat.roughness !== undefined) mat.roughness = 0.42;
+            mat.needsUpdate = true;
+            return;
+          }
           // 没有环境贴图时金属度太高会整块发黑，压到 0.4 左右靠方向光出高光
           if (mat.metalness !== undefined && mat.metalness > 0.45) mat.metalness = 0.4;
           if (mat.roughness !== undefined && mat.roughness > 0.92) mat.roughness = 0.86;

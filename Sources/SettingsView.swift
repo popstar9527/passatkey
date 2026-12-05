@@ -17,6 +17,7 @@ struct SettingsView: View {
     @AppStorage("svw.passatkey.bgRefresh") private var bgRefresh = true
     @AppStorage("svw.passatkey.bgLast") private var bgLast = 0.0
     @AppStorage("svw.passatkey.autoRefresh") private var autoRefresh = true
+    @AppStorage("svw.passatkey.hero3D") private var hero3D = false
     @State private var pulling = false
     @State private var pullNote: String?
     @State private var checking = false
@@ -138,7 +139,7 @@ struct SettingsView: View {
                 }
 
                 Section(header: Text("车辆动画"),
-                        footer: Text("3D 车模整个下掉了，包体也小了一圈。现在首页这张是纯 SwiftUI 画的俯视车：锁上/解锁会闪一下灯并带一圈脉冲，四扇门按真实状态向外转开，车窗开了会亮窗。")) {
+                        footer: Text("2D 是纯 SwiftUI 画的俯视车，秒开不占内存；3D 是真车网格，四门绕铰链外摆、车窗真的往下沉，代价是首页首次渲染多等一秒左右。")) {
                     Toggle(isOn: $showHero) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("在主界面显示车辆动画")
@@ -147,6 +148,15 @@ struct SettingsView: View {
                                 .foregroundColor(.secondary)
                         }
                     }
+                    Picker(selection: $hero3D) {
+                        Text("2D 俯视车").tag(false)
+                        Text("3D 真车模型").tag(true)
+                    } label: {
+                        Text("车模样式")
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(!showHero)
+                    .opacity(showHero ? 1 : 0.45)
                 }
 
                 Section {

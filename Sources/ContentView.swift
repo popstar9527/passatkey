@@ -33,6 +33,8 @@ struct RootView: View {
     @State private var lastTalk: Date?
     @State private var vehicles: [VehicleSummary] = []
     @AppStorage("svw.passatkey.showHero") private var showHero = true
+    /// 默认 2D：规则说好先给快的那张，3D 要用户自己去设置里点开
+    @AppStorage("svw.passatkey.hero3D") private var hero3D = false
     // 车端真实状态还没解出来（pstateData / imStateData 的位序没标定），
     // 所以这几个开关一律从「未知」开始，不发亮、不假装知道。
     // 以前用 @AppStorage 记着「上次点过什么」，实车早关了 App 还说已开，就是那样来的。
@@ -520,11 +522,20 @@ struct RootView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            CarSceneView(doors: status.doors,
-                         windows: status.windows)
-                .frame(height: 198)
-                .padding(.top, 2)
-                .padding(.bottom, 26)
+            if hero3D {
+                CarSceneView(doors: status.doors,
+                             windows: status.windows)
+                    .frame(height: 198)
+                    .padding(.top, 2)
+                    .padding(.bottom, 26)
+            } else {
+                CarStatusView(doors: status.doors,
+                              windows: status.windows,
+                              locked: isLocked)
+                    .frame(height: 198)
+                    .padding(.top, 2)
+                    .padding(.bottom, 26)
+            }
 
         }
         .background(
@@ -535,15 +546,18 @@ struct RootView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .overlay(alignment: .topLeading) {
-            Image(systemName: isLocked ? "lock.fill" : "lock.open.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(isLocked
-                                 ? .white.opacity(0.92)
-                                 : Color(red: 1.0, green: 0.72, blue: 0.28))
-                .padding(8)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 0.6))
-                .padding(10)
+            // 2D 那张车身里自带锁徽标，只有 3D 需要外面补一枚
+            if hero3D {
+                Image(systemName: isLocked ? "lock.fill" : "lock.open.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(isLocked
+                                     ? .white.opacity(0.92)
+                                     : Color(red: 1.0, green: 0.72, blue: 0.28))
+                    .padding(8)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 0.6))
+                    .padding(10)
+            }
         }
         .overlay(alignment: .topTrailing) {
             Button {
