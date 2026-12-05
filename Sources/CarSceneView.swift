@@ -10,6 +10,8 @@ import WebKit
 struct CarSceneView: UIViewRepresentable {
     var doors: DoorState
     var windows: WindowState
+    /// 空调开着的时候车模会自己把视角推进座舱
+    var hvac: Bool = false
 
     func makeCoordinator() -> Bridge { Bridge() }
 
@@ -30,8 +32,8 @@ struct CarSceneView: UIViewRepresentable {
         wv.scrollView.showsHorizontalScrollIndicator = false
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.navigationDelegate = context.coordinator
-        // 车模只负责展示，不让它吃掉首页的滑动和点按
-        wv.isUserInteractionEnabled = false
+        // 车模要能拖着转，所以交互得开着；它在 198pt 高的 hero 里，不会挡到别处
+        wv.isUserInteractionEnabled = true
 
         if let url = URL(string: "\(CarSchemeHandler.scheme)://local/car3d.html") {
             wv.load(URLRequest(url: url))
@@ -56,7 +58,8 @@ struct CarSceneView: UIViewRepresentable {
             "frontLeftWindow": windows.frontLeft,
             "frontRightWindow": windows.frontRight,
             "rearLeftWindow": windows.rearLeft,
-            "rearRightWindow": windows.rearRight
+            "rearRightWindow": windows.rearRight,
+            "hvac": hvac
         ]
     }
 

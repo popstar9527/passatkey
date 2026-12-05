@@ -1,26 +1,39 @@
-/* PassatKey 3D 车模：真车网格（PassatB8Orbit.glb，96 mesh / 24 贴图）
+/* PassatKey 3D 车模（帕萨特 2026 · 380TSI 龙腾，PassatLongtengOrbit.glb）
  *
- * 模型自带六个铰链关节：
- *   joint_frontLeft / joint_frontRight / joint_rearLeft / joint_rearRight
- *   joint_hood / joint_tailgate
- * 车窗玻璃是独立 mesh（材质 window_glass），挂在各自车门关节下，
- * 所以降窗只要改玻璃的局部 Y，开门时它会跟着门一起转。
+ * 模型结构（101 节点 / 87 mesh / 26 材质 / 13 贴图 / 无预置动画）：
+ *   joint_frontLeft / joint_frontRight / joint_rearLeft / joint_rearRight —— 四门铰链，绕 Y
+ *   joint_tailgate —— 尾门铰链，绕 X
+ *   window_frontLeft / window_frontRight / window_rearLeft / window_rearRight —— 窗玻璃挂点，
+ *       挂在各自门铰链下面，降窗只要改它的 position.y，开门时自动跟门转
  *
- * 模型坐标系：车头 +Z、车左 +X、车顶 +Y。
- * 整个模型绕 Y 转 -90°，让车头指向 -X（屏幕左）：
- *   车头 +Z  -> -X（左）
- *   车左 +X  -> +Z（相机所在的这一侧，俯视时落在屏幕下半边）
- * 这样主驾侧永远在屏幕下方，和实车一致。
+ * 坐标系：车头 +Z、车左 +X（主驾在 +X 侧）、车顶 +Y，单位米，车长 4.95。
+ * 相机走球坐标绕车转，az 增大是从车左侧往车头方向绕：
+ *   az = 0    → 相机在 +X（车左正侧），车头落在屏幕左侧
+ *   az = π/2  → 相机在 +Z（车头正前）
+ * 这样主驾侧始终朝向观察者，和实车看车的位置一致。
+ *
+ * 车内视角：车身外板和玻璃都是 doubleSided 的，从座舱里看背面会被渲染成黑壳，
+ * 所以把 carpaint / glass 强制改回 FrontSide —— 背面被剔除，坐在车里就能直接
+ * 透过前风挡看到外面，不用 hide 任何 mesh。空调一开就把相机推到主驾眼位。
  */
 (function () {
   var V = window.VehicleScene = {};
+  var BUILD = "32";   // 换模型时把版本号抬一下，别让 WebView 拿去缓存的旧 glb
 
-  var DOOR_ANGLE = Math.PI * 0.28;   // 前门开 50°
-  var REAR_ANGLE = Math.PI * 0.26;   // 后门略小
-  var HOOD_ANGLE = Math.PI * 0.26;
-  var TAIL_ANGLE = Math.PI * 0.34;
-  var WIN_DROP = 0.40;               // 玻璃下沉量（米）
-  var LERP = 0.20;
+  var DOOR_ANGLE = Math.PI * 0.25;   // 前门 45°
+  var REAR_ANGLE = Math.PI * 0.22;
+  var TAIL_ANGLE = Math.PI * 0.30;
+  var WIN_DROP = 0.34;               // 玻璃下沉量（米）
+  var LERP = 0.18;
+  var CAM_LERP = 0.14;
+
+  var TGT = { x: 0, y: 1.12, z: 0 };
+  var HOME = { az: 0.40, el: 0.72, dist: 8.9 };
+
+  // 主驾眼位（模型坐标）：x 偏左一点点，y 在坐姿头顶，z 落在前排座椅中间偏后
+  var EYE = { x: 0.320, y: 1.185, z: 0.46 };
+  var EYE_LOOK = { x: 0.030, y: 0.930, z: 2.05 };
+  var FOV_OUT = 31, FOV_IN = 64;
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
@@ -28,7 +41,6 @@
     opts = opts || {};
     var host = opts.host || document.body;
     var onFail = opts.onFailure || function () {};
-    var onPart = opts.onPart || function () {};
 
     var renderer;
     try {
@@ -42,27 +54,32 @@
     if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
     if ("toneMapping" in renderer) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.02;
+      renderer.toneMappingExposure = 1.04;
     }
     host.appendChild(renderer.domElement);
 
     var scene = new THREE.Scene();
-    var camera = new THREE.PerspectiveCamera(31, 1, 0.1, 120);
+    var camera = new THREE.PerspectiveCamera(FOV_OUT, 1, 0.05, 140);
 
-    // 三点布光：车漆是金属漆，没有环境贴图会发死，靠这几盏把高光撑起来
-    scene.add(new THREE.HemisphereLight(0xdce8ff, 0x10151c, 0.72));
-    var key = new THREE.DirectionalLight(0xffffff, 2.15);
+    scene.add(new THREE.HemisphereLight(0xdce8ff, 0x10151c, 0.55));
+    var key = new THREE.DirectionalLight(0xffffff, 1.95);
     key.position.set(4.5, 9, 6.5);
     scene.add(key);
-    var fill = new THREE.DirectionalLight(0x90b4ff, 0.85);
+    var fill = new THREE.DirectionalLight(0x90b4ff, 0.9);
     fill.position.set(-7, 4.5, -4.5);
     scene.add(fill);
-    var rim = new THREE.DirectionalLight(0xffffff, 1.15);
+    var rim = new THREE.DirectionalLight(0xffffff, 1.0);
     rim.position.set(-1, 4, -9);
     scene.add(rim);
+    // 座舱补光：进车内视角时座舱本身没光，全靠这盏提着，外部视角下它也顺带提亮内饰
+    var cabin = new THREE.PointLight(0xbfd4ff, 0.0, 7, 2);
+    cabin.position.set(0.15, 1.55, 0.25);
+    scene.add(cabin);
+    var cabinKey = new THREE.DirectionalLight(0xffffff, 0.0);
+    cabinKey.position.set(2.6, 5.5, 1.8);
+    scene.add(cabinKey);
 
-    // 黑车漆是金属漆，没有环境反射就是一团死黑。这里用 PMREM 从一个自建的
-    // 盒子房间烘一张环境贴图：深色墙面 + 头顶冷光 + 一侧亮面，够撑出高光带了。
+    // 金属黑漆没有环境反射就是一团死黑，现烘一张盒子房间的环境贴图
     (function buildEnv() {
       try {
         var pm = new THREE.PMREMGenerator(renderer);
@@ -97,32 +114,53 @@
     })();
 
     var root = new THREE.Group();
-    root.rotation.y = -Math.PI / 2;
     scene.add(root);
 
-    var parts = {};        // 关节：名字 -> { node, base:{x,y,z} }
-    var glass = [];        // 玻璃：{ node, baseY, key }
+    var parts = {};
+    var glass = [];
+    var shellMats = [];
+    var shellMeshes = [];  // 车漆 + 玻璃的 mesh：进车内时淡出，露出座舱
     var ready = false;
     var pending = {};
-    var view = "hero";
     var raf = null;
-    var dirty = true;
 
-    // ---------- 视角 ----------
-    function applyView() {
-      var p, t;
-      switch (view) {
-        case "front": p = [-8.6, 3.2, 0.2]; t = [0, 0.7, 0]; break;
-        case "rear":  p = [8.6, 3.2, 0.2]; t = [0, 0.7, 0]; break;
-        case "left":  p = [0.2, 5.6, 8.6]; t = [0, 0.7, 0]; break;
-        case "right": p = [0.2, 5.6, -8.6]; t = [0, 0.7, 0]; break;
-        case "top":   p = [0, 11.4, 0.01]; t = [0, 0, 0]; break;
-        default:      p = [0, 5.95, 5.15]; t = [0, 0.86, 0]; break;
+    // ---------- 相机状态 ----------
+    var ext = { az: HOME.az, el: HOME.el, dist: HOME.dist };   // 目标值
+    var cur = { az: HOME.az, el: HOME.el, dist: HOME.dist };   // 当前值
+    var vel = { az: 0, el: 0 };                                // 惯性
+    var mixTarget = 0, mixNow = 0;                             // 0 外部 / 1 车内
+    var dragging = false, lastX = 0, lastY = 0;
+
+    function extPos(out) {
+      var ce = Math.cos(cur.el), se = Math.sin(cur.el);
+      out.set(TGT.x + cur.dist * ce * Math.cos(cur.az),
+              TGT.y + cur.dist * se,
+              TGT.z + cur.dist * ce * Math.sin(cur.az));
+      return out;
+    }
+
+    var vTmp = new THREE.Vector3(), vLook = new THREE.Vector3();
+
+    function poseCamera() {
+      extPos(vTmp);
+      var t = mixNow;
+      camera.position.set(
+        vTmp.x + (EYE.x - vTmp.x) * t,
+        vTmp.y + (EYE.y - vTmp.y) * t,
+        vTmp.z + (EYE.z - vTmp.z) * t
+      );
+      vLook.set(
+        TGT.x + (EYE_LOOK.x - TGT.x) * t,
+        TGT.y + (EYE_LOOK.y - TGT.y) * t,
+        TGT.z + (EYE_LOOK.z - TGT.z) * t
+      );
+      camera.lookAt(vLook);
+      var fov = FOV_OUT + (FOV_IN - FOV_OUT) * t;
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
       }
-      camera.position.set(p[0], p[1], p[2]);
-      camera.lookAt(t[0], t[1], t[2]);
-      camera.updateProjectionMatrix();
-      kick();
+      if (cabin) cabin.intensity = 2.6 * t;
     }
 
     function resize() {
@@ -135,46 +173,50 @@
       kick();
     }
 
-    // ---------- 动画 ----------
-    var SLOTS = {
-      frontLeftDoor:  { joint: "joint_frontLeft",  axis: "y", amount: -DOOR_ANGLE },
-      frontRightDoor: { joint: "joint_frontRight", axis: "y", amount:  DOOR_ANGLE },
-      rearLeftDoor:   { joint: "joint_rearLeft",   axis: "y", amount: -REAR_ANGLE },
-      rearRightDoor:  { joint: "joint_rearRight",  axis: "y", amount:  REAR_ANGLE },
-      hood:           { joint: "joint_hood",       axis: "x", amount: -HOOD_ANGLE },
-      trunk:          { joint: "joint_tailgate",   axis: "x", amount:  TAIL_ANGLE }
-    };
-
-    var GLASS_MAP = {
-      frontLeftWindow:  ["Mesh_182", "Mesh_185"],
-      frontRightWindow: ["Mesh_186", "Mesh_187"],
-      rearLeftWindow:   ["Mesh_176"],
-      rearRightWindow:  ["Mesh_179"]
-    };
-
-    function active(key) {
-      var s = pending[key];
-      return !!(s && s.active);
-    }
-
     function kick() {
-      if (raf !== null) { dirty = true; return; }
-      dirty = true;
+      needsRender = true;
+      if (raf !== null) return;
       raf = requestAnimationFrame(loop);
     }
+
+    var needsRender = true;
 
     function loop() {
       raf = null;
       var moving = false;
 
+      // 相机过渡
+      if (!dragging && (Math.abs(vel.az) > 1e-5 || Math.abs(vel.el) > 1e-5)) {
+        ext.az += vel.az;
+        ext.el = clamp(ext.el + vel.el, 0.10, 1.30);
+        vel.az *= 0.90;
+        vel.el *= 0.90;
+        moving = true;
+      }
+      var dAz = ext.az - cur.az, dEl = ext.el - cur.el, dD = ext.dist - cur.dist;
+      if (Math.abs(dAz) > 1e-4 || Math.abs(dEl) > 1e-4 || Math.abs(dD) > 1e-3) {
+        cur.az += dAz * CAM_LERP;
+        cur.el += dEl * CAM_LERP;
+        cur.dist += dD * CAM_LERP;
+        moving = true;
+      }
+      var dMix = mixTarget - mixNow;
+      if (Math.abs(dMix) > 0.002) {
+        mixNow += dMix * 0.13;
+        moving = true;
+      } else if (mixNow !== mixTarget) {
+        mixNow = mixTarget;
+        moving = true;
+      }
+
+      // 关节动画
       Object.keys(SLOTS).forEach(function (key) {
         var slot = SLOTS[key];
         var p = parts[slot.joint];
         if (!p) return;
-        var base = p.base[slot.axis];
-        var target = base + (active(key) ? slot.amount : 0);
-        var cur = p.node.rotation[slot.axis];
-        var next = cur + (target - cur) * LERP;
+        var target = p.base[slot.axis] + (active(key) ? slot.amount : 0);
+        var c = p.node.rotation[slot.axis];
+        var next = c + (target - c) * LERP;
         if (Math.abs(target - next) < 0.0015) next = target;
         else moving = true;
         p.node.rotation[slot.axis] = next;
@@ -182,66 +224,162 @@
 
       glass.forEach(function (g) {
         var target = g.baseY - (active(g.key) ? WIN_DROP : 0);
-        var cur = g.node.position.y;
-        var next = cur + (target - cur) * LERP;
+        var c = g.node.position.y;
+        var next = c + (target - c) * LERP;
         if (Math.abs(target - next) < 0.0015) next = target;
         else moving = true;
         g.node.position.y = next;
       });
 
-      if ("updateMatrixWorld" in scene) scene.updateMatrixWorld();
+      if (shellMats.length) {
+        var shellO = Math.max(0, 1 - mixNow * 1.6);
+        for (var si = 0; si < shellMats.length; si++) {
+          var sm = shellMats[si];
+          if (Math.abs(sm.opacity - shellO) > 0.008) sm.opacity = shellO;
+          sm.depthWrite = shellO > 0.7;
+        }
+        var hideShell = mixNow > 0.93;
+        for (var mi = 0; mi < shellMeshes.length; mi++) {
+          shellMeshes[mi].visible = !hideShell;
+        }
+      }
+      if (cabinKey) cabinKey.intensity = 1.7 * mixNow;
 
-      if (moving || dirty) {
+      if (moving || needsRender) {
+        needsRender = false;
+        poseCamera();
         renderer.render(scene, camera);
-        dirty = false;
         raf = requestAnimationFrame(loop);
       }
     }
 
+    // ---------- 拖动旋转 ----------
+    var el3 = renderer.domElement;
+    el3.style.touchAction = "none";
+
+    function onDown(e) {
+      if (mixTarget > 0.5) return;     // 车内视角不转车
+      dragging = true;
+      moved = false;
+      vel.az = 0; vel.el = 0;
+      lastX = e.clientX; lastY = e.clientY;
+      el3.setPointerCapture && el3.setPointerCapture(e.pointerId);
+      kick();
+    }
+
+    var moved = false;
+
+    function onMove(e) {
+      if (!dragging) return;
+      var dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
+      // 手指往右拖 → 车头往屏幕右转
+      ext.az = ext.az + dx * 0.0075;
+      ext.el = clamp(ext.el - dy * 0.0055, 0.10, 1.30);
+      vel.az = dx * 0.0035;
+      vel.el = -dy * 0.0026;
+      kick();
+    }
+
+    function onUp(e) {
+      if (!dragging) return;
+      dragging = false;
+      try { el3.releasePointerCapture && el3.releasePointerCapture(e.pointerId); } catch (err) {}
+      kick();
+    }
+
+    el3.addEventListener("pointerdown", onDown);
+    el3.addEventListener("pointermove", onMove);
+    el3.addEventListener("pointerup", onUp);
+    el3.addEventListener("pointercancel", onUp);
+    // 双指缩放不接管，避免和首页滚动打架
+
+    function active(key) {
+      var s = pending[key];
+      return !!(s && s.active);
+    }
+
+    // ---------- 关节与玻璃映射 ----------
+    var SLOTS = {
+      frontLeftDoor:  { joint: "joint_frontLeft",  axis: "y", amount: -DOOR_ANGLE },
+      frontRightDoor: { joint: "joint_frontRight", axis: "y", amount:  DOOR_ANGLE },
+      rearLeftDoor:   { joint: "joint_rearLeft",   axis: "y", amount: -REAR_ANGLE },
+      rearRightDoor:  { joint: "joint_rearRight",  axis: "y", amount:  REAR_ANGLE },
+      trunk:          { joint: "joint_tailgate",   axis: "x", amount:  TAIL_ANGLE }
+    };
+
+    // 新模型是 window_* 挂点；老 B8 是散着的玻璃 mesh，两边都认
+    var WINDOW_NODE = {
+      frontLeftWindow:  "window_frontLeft",
+      frontRightWindow: "window_frontRight",
+      rearLeftWindow:   "window_rearLeft",
+      rearRightWindow:  "window_rearRight"
+    };
+    var GLASS_MESH = {
+      frontLeftWindow:  ["Mesh_182", "Mesh_185"],
+      frontRightWindow: ["Mesh_186", "Mesh_187"],
+      rearLeftWindow:   ["Mesh_176"],
+      rearRightWindow:  ["Mesh_179"]
+    };
+
     // ---------- 载入 ----------
     var loader = new THREE.GLTFLoader();
-    loader.load("car.glb", function (gltf) {
+    loader.load("car.glb?b=" + BUILD, function (gltf) {
       var m = gltf.scene;
 
       m.traverse(function (o) {
         if (!o.isMesh) return;
-        var mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-        mats.forEach(function (mat) {
+        var list = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        list.forEach(function (mat) {
           if (!mat) return;
-          var nm = String(mat.name || '');
-          // 车漆按第三方包那台黑车来：深炭黑金属漆，靠方向光拉出高光带
-          if (nm === 'carpaint') {
-            if (mat.color) mat.color.setHex(0x0a0c10);
-            if (mat.metalness !== undefined) mat.metalness = 0.78;
-            if (mat.roughness !== undefined) mat.roughness = 0.34;
+          var nm = String(mat.name || "");
+          if (nm === "carpaint") {
+            if (mat.color) mat.color.setHex(0x07080c);
+            if (mat.metalness !== undefined) mat.metalness = 0.66;
+            if (mat.roughness !== undefined) mat.roughness = 0.28;
             if (mat.clearcoat !== undefined) {
               mat.clearcoat = 1.0;
-              mat.clearcoatRoughness = 0.08;
+              mat.clearcoatRoughness = 0.06;
             }
-            if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 1.1;
+            if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.95;
+            mat.side = THREE.FrontSide;
+            mat.transparent = true;
+            mat.opacity = 1;
+            shellMats.push(mat);
+            shellMeshes.push(o);
             mat.needsUpdate = true;
             return;
           }
-          // 后视镜壳跟车漆一起变黑，不然黑车上挂两个白耳朵
-          if (nm === 'VW_MI_Mirror_004') {
+          if (nm === "glass") {
+            mat.side = THREE.FrontSide;
+            if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 1.0;
+            mat.transparent = true;
+            mat.opacity = 1;
+            shellMats.push(mat);
+            shellMeshes.push(o);
+            mat.needsUpdate = true;
+            return;
+          }
+          if (nm === "mirror") {
             if (mat.color) mat.color.setHex(0x1b1f26);
-            if (mat.metalness !== undefined) mat.metalness = 0.45;
-            if (mat.roughness !== undefined) mat.roughness = 0.42;
+            if (mat.metalness !== undefined) mat.metalness = 0.5;
+            if (mat.roughness !== undefined) mat.roughness = 0.38;
             mat.needsUpdate = true;
             return;
           }
-          // 没有环境贴图时金属度太高会整块发黑，压到 0.4 左右靠方向光出高光
-          if (mat.metalness !== undefined && mat.metalness > 0.45) mat.metalness = 0.4;
-          if (mat.roughness !== undefined && mat.roughness > 0.92) mat.roughness = 0.86;
-          if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.55;
+          if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.7;
+          // 外壳件统一单面：从座舱里往外看，蒙皮/饰条的背面被剔除，视线才出得去。
+          // 内饰件（inner / inner_* / Interior_Texture）保持双面，不然从车里看会漏。
+          if (!(nm.indexOf("inner") === 0 || nm === "Interior_Texture")) {
+            mat.side = THREE.FrontSide;
+          }
           mat.needsUpdate = true;
         });
       });
 
       var byName = {};
-      m.traverse(function (o) {
-        if (o.name) byName[o.name] = o;
-      });
+      m.traverse(function (o) { if (o.name) byName[o.name] = o; });
 
       Object.keys(SLOTS).forEach(function (key) {
         var node = byName[SLOTS[key].joint];
@@ -252,18 +390,23 @@
         };
       });
 
-      Object.keys(GLASS_MAP).forEach(function (key) {
-        GLASS_MAP[key].forEach(function (name) {
-          var node = byName[name];
-          if (!node) return;
+      Object.keys(WINDOW_NODE).forEach(function (key) {
+        var node = byName[WINDOW_NODE[key]];
+        if (node) {
           glass.push({ node: node, baseY: node.position.y, key: key });
+          return;
+        }
+        (GLASS_MESH[key] || []).forEach(function (name) {
+          var n2 = byName[name];
+          if (n2) glass.push({ node: n2, baseY: n2.position.y, key: key });
         });
       });
 
       root.add(m);
       ready = true;
       resize();
-      applyView();
+      poseCamera();
+      renderer.render(scene, camera);
       kick();
     }, undefined, function (err) {
       if (window.console) console.log("glb load failed", err);
@@ -271,23 +414,34 @@
     });
 
     window.addEventListener("resize", resize);
-    setTimeout(function () {
-      resize();
-      applyView();
-    }, 60);
+    setTimeout(function () { resize(); poseCamera(); kick(); }, 60);
 
     // ---------- 对外接口 ----------
     return {
       update: function (next) {
         pending = next || {};
+        // hvac 开着就把视角推进座舱
+        mixTarget = (pending.hvac && pending.hvac.active) ? 1 : 0;
         kick();
       },
       view: function (name) {
-        view = name || "hero";
-        applyView();
+        switch (name) {
+          case "front": ext.az = Math.PI / 2; ext.el = 0.40; break;
+          case "rear":  ext.az = -Math.PI / 2; ext.el = 0.40; break;
+          case "left":  ext.az = 0; ext.el = 0.34; break;
+          case "right": ext.az = Math.PI; ext.el = 0.34; break;
+          case "top":   ext.az = HOME.az; ext.el = 1.42; break;
+          case "cabin": mixTarget = 1; break;
+          default:      ext.az = HOME.az; ext.el = HOME.el; ext.dist = HOME.dist; break;
+        }
+        kick();
       },
+      spin: function (d) { ext.az += (d || 0.5); kick(); },
       reset: function () {
         pending = {};
+        mixTarget = 0;
+        ext.az = HOME.az; ext.el = HOME.el; ext.dist = HOME.dist;
+        vel.az = 0; vel.el = 0;
         Object.keys(parts).forEach(function (k) {
           var p = parts[k];
           p.node.rotation.set(p.base.x, p.base.y, p.base.z);

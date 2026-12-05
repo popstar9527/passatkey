@@ -524,7 +524,8 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             if hero3D {
                 CarSceneView(doors: status.doors,
-                             windows: status.windows)
+                             windows: status.windows,
+                             hvac: climateOn == true)
                     .frame(height: 198)
                     .padding(.top, 2)
                     .padding(.bottom, 26)

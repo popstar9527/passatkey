@@ -1,0 +1,1617 @@
+{
+ "version": 1,
+ "sourceBuild": 17,
+ "resources": [
+  {
+   "id": "ID3Orbit",
+   "title": "ID.3",
+   "asset": "models/id3.glb",
+   "size": 29937948,
+   "sha256": "6fd419ffe9fc12dd25f46ad16069858580a46bd4066b9d27e7c05870b88cafcb",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3Orbit/6fd419ffe9fc12dd25f46ad16069858580a46bd4066b9d27e7c05870b88cafcb.glb"
+  },
+  {
+   "id": "ArteonOrbit",
+   "title": "Arteon",
+   "asset": "models/ArteonOrbit.glb",
+   "size": 22082836,
+   "sha256": "0c78419579e27fc243e291e4ec87d14e29921d469a5c26330295b29bc0329a94",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ArteonOrbit/0c78419579e27fc243e291e4ec87d14e29921d469a5c26330295b29bc0329a94.glb"
+  },
+  {
+   "id": "ArteonShootingBrakeOrbit",
+   "title": "Arteon Shooting Brake",
+   "asset": "models/ArteonShootingBrakeOrbit.glb",
+   "size": 43578028,
+   "sha256": "115a5f0e1c0606140a253cec63f9bc5122b57b625f7fa9ecdc900021321dd4aa",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ArteonShootingBrakeOrbit/115a5f0e1c0606140a253cec63f9bc5122b57b625f7fa9ecdc900021321dd4aa.glb"
+  },
+  {
+   "id": "DeLoreanOrbit",
+   "title": "DeLorean · Time Machine",
+   "asset": "models/DeLoreanOrbit.glb",
+   "size": 21521180,
+   "sha256": "4f3adacc656be5f517aa8457aebe368d03a0aeb00d88f31f3d6ca856a07585f5",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/DeLoreanOrbit/4f3adacc656be5f517aa8457aebe368d03a0aeb00d88f31f3d6ca856a07585f5.glb"
+  },
+  {
+   "id": "Golf8GTIOrbit",
+   "title": "Golf A8 GTI",
+   "asset": "models/Golf8GTIOrbit.glb",
+   "size": 8872436,
+   "sha256": "b6a441a7f1c4cbd92800217906e99bb56be9ee04351f9dae4df4b7ed6bc383e4",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Golf8GTIOrbit/b6a441a7f1c4cbd92800217906e99bb56be9ee04351f9dae4df4b7ed6bc383e4.glb"
+  },
+  {
+   "id": "Golf85GTIOrbit",
+   "title": "Golf A8.5 GTI",
+   "asset": "models/Golf85GTIOrbit.glb",
+   "size": 24333700,
+   "sha256": "8558493c5f96581f10991e375e40ff09e121010575d2835acc6dddd6141ad695",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Golf85GTIOrbit/8558493c5f96581f10991e375e40ff09e121010575d2835acc6dddd6141ad695.glb"
+  },
+  {
+   "id": "Golf85RLineOrbit",
+   "title": "Golf A8.5 R-Line · 官网模型",
+   "asset": "models/Golf85RLineOrbit.glb",
+   "size": 12684760,
+   "sha256": "2c66e22579c995fcbee047942d228c348c43b21c60587d6b67951351fc3e543e",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Golf85RLineOrbit/2c66e22579c995fcbee047942d228c348c43b21c60587d6b67951351fc3e543e.glb"
+  },
+  {
+   "id": "GolfMk1GTIOrbit",
+   "title": "Golf Mk1 GTI",
+   "asset": "models/GolfMk1GTIOrbit.glb",
+   "size": 3577000,
+   "sha256": "63795a0c81b3c8d222de0ea61ba5955a53d89b7150a89b9d7280c9c7217c7740",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/GolfMk1GTIOrbit/63795a0c81b3c8d222de0ea61ba5955a53d89b7150a89b9d7280c9c7217c7740.glb"
+  },
+  {
+   "id": "ERA5SOrbit",
+   "title": "ID. ERA 5S 2026 · Max · 19 寸轮毂",
+   "asset": "models/ERA5SOrbit.glb",
+   "size": 17887036,
+   "sha256": "6c15c3765711561e0002edc158cd1d84d2ebc97a197ff5f19988e8c446ec8b7a",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ERA5SOrbit/6c15c3765711561e0002edc158cd1d84d2ebc97a197ff5f19988e8c446ec8b7a.glb"
+  },
+  {
+   "id": "ID3GTXOrbit",
+   "title": "ID.3 GTX",
+   "asset": "models/ID3GTXOrbit.glb",
+   "size": 57470792,
+   "sha256": "86ba3c81b898acb47057bfadb76bc81c64d55b6310df090a539789707aa26e93",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3GTXOrbit/86ba3c81b898acb47057bfadb76bc81c64d55b6310df090a539789707aa26e93.glb"
+  },
+  {
+   "id": "ID3CN2026GTXFenghuoOrbit",
+   "title": "ID.3 GTX 套件款 · 2026 · GTX 套件款 · 20 吋幻影风火",
+   "asset": "models/ID3CN2026GTXFenghuoOrbit.glb",
+   "size": 14256396,
+   "sha256": "f70e97ec9a9d941c98d86c8ee11fffb53a2fe7dbe25a9d4b33af19154ea8a338",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3CN2026GTXFenghuoOrbit/f70e97ec9a9d941c98d86c8ee11fffb53a2fe7dbe25a9d4b33af19154ea8a338.glb"
+  },
+  {
+   "id": "ID3CN2026GTXOrbit",
+   "title": "ID.3 GTX 套件款 · 2026 · 极智版 GTX 套件款 · 20 吋澎湃飓风",
+   "asset": "models/ID3CN2026GTXOrbit.glb",
+   "size": 14203476,
+   "sha256": "de296af350a7df42cb6999cfb4cbc802f0f233806fd7ff902c39e228a0f3684a",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3CN2026GTXOrbit/de296af350a7df42cb6999cfb4cbc802f0f233806fd7ff902c39e228a0f3684a.glb"
+  },
+  {
+   "id": "ID3CN2026Orbit",
+   "title": "ID.3 · 2026 · 极智版",
+   "asset": "models/ID3CN2026Orbit.glb",
+   "size": 14949340,
+   "sha256": "69f3a4c0a84ccb3bbfdfa19d9551025d2368c50f215fa1629d148f293d8a4ffa",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3CN2026Orbit/69f3a4c0a84ccb3bbfdfa19d9551025d2368c50f215fa1629d148f293d8a4ffa.glb"
+  },
+  {
+   "id": "ID3CN2026FenghuoOrbit",
+   "title": "ID.3 · 2026 · 极智版 · 20 吋幻影风火",
+   "asset": "models/ID3CN2026FenghuoOrbit.glb",
+   "size": 14811816,
+   "sha256": "cddeb62cfd1f3670fa02af35037f6f25d7aa52ccd9a22321a86819b669eba7e1",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3CN2026FenghuoOrbit/cddeb62cfd1f3670fa02af35037f6f25d7aa52ccd9a22321a86819b669eba7e1.glb"
+  },
+  {
+   "id": "ID3CN2026JufengOrbit",
+   "title": "ID.3 · 2026 · 极智版 · 20 吋澎湃飓风",
+   "asset": "models/ID3CN2026JufengOrbit.glb",
+   "size": 14758896,
+   "sha256": "d957cc4a2ecec86da2f211c87e2bbc66e9397a2eef653db054ec0b81212a1f5f",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3CN2026JufengOrbit/d957cc4a2ecec86da2f211c87e2bbc66e9397a2eef653db054ec0b81212a1f5f.glb"
+  },
+  {
+   "id": "ID4Orbit",
+   "title": "ID.4 CROZZ",
+   "asset": "models/ID4Orbit.glb",
+   "size": 11272020,
+   "sha256": "60bd613ebd3d443e21273e8c32217dece473f7874f3bcd725ba430cf553e89dc",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4Orbit/60bd613ebd3d443e21273e8c32217dece473f7874f3bcd725ba430cf553e89dc.glb"
+  },
+  {
+   "id": "ID4XOrbit",
+   "title": "ID.4 X",
+   "asset": "models/ID4XOrbit.glb",
+   "size": 12669372,
+   "sha256": "b5578283d58e0bdeb42fe7d8602b1c8b92b33598f172b3efceeeb67610a432e7",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4XOrbit/b5578283d58e0bdeb42fe7d8602b1c8b92b33598f172b3efceeeb67610a432e7.glb"
+  },
+  {
+   "id": "ID4X2026Orbit",
+   "title": "ID.4 X · 2026 · 极智长续航版",
+   "asset": "models/ID4X2026Orbit.glb",
+   "size": 13221912,
+   "sha256": "70e971dc37fcdf12017c3f52a35cfc01c5da0429de8c970393c648d6154b2485",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4X2026Orbit/70e971dc37fcdf12017c3f52a35cfc01c5da0429de8c970393c648d6154b2485.glb"
+  },
+  {
+   "id": "ID6CrozzOrbit",
+   "title": "ID.6 CROZZ",
+   "asset": "models/ID6CrozzOrbit.glb",
+   "size": 75031800,
+   "sha256": "4eab0e84b9c372a7f413e95340ee06c36a8d8e24088c3d1be19e3f21e29cd0a4",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID6CrozzOrbit/4eab0e84b9c372a7f413e95340ee06c36a8d8e24088c3d1be19e3f21e29cd0a4.glb"
+  },
+  {
+   "id": "ID6XOrbit",
+   "title": "ID.6 X",
+   "asset": "models/ID6XOrbit.glb",
+   "size": 16913996,
+   "sha256": "69d705296a3e657ea3f967119e4c3e3545ea2e7542bc7189db8ed1f3d3e71292",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID6XOrbit/69d705296a3e657ea3f967119e4c3e3545ea2e7542bc7189db8ed1f3d3e71292.glb"
+  },
+  {
+   "id": "ID6X2023AWDOrbit",
+   "title": "ID.6 X · 2023 · 劲能四驱版 · 六座",
+   "asset": "models/ID6X2023AWDOrbit.glb",
+   "size": 26263320,
+   "sha256": "cf4333a71922e7777b4f868ec69ee26df3f726c63816dcd98aed2d7c80ad9eba",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID6X2023AWDOrbit/cf4333a71922e7777b4f868ec69ee26df3f726c63816dcd98aed2d7c80ad9eba.glb"
+  },
+  {
+   "id": "ID7Orbit",
+   "title": "ID.7",
+   "asset": "models/ID7Orbit.glb",
+   "size": 8775248,
+   "sha256": "d14d8cc963649514dc09a2960854961d2bed595179c6cb993a8b96aaccebf0f0",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID7Orbit/d14d8cc963649514dc09a2960854961d2bed595179c6cb993a8b96aaccebf0f0.glb"
+  },
+  {
+   "id": "LamandoLOrbit",
+   "title": "Lamando L",
+   "asset": "models/LamandoLOrbit.glb",
+   "size": 24324392,
+   "sha256": "619f9a009f28dcab320d57ec4d083a0946e137fdde3740cbfe83bd3c2d4f2427",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoLOrbit/619f9a009f28dcab320d57ec4d083a0946e137fdde3740cbfe83bd3c2d4f2427.glb"
+  },
+  {
+   "id": "PassatB8Orbit",
+   "title": "Magotan B8",
+   "asset": "models/PassatB8Orbit.glb",
+   "size": 12543736,
+   "sha256": "52966d511349afa7a96adf131f3efb4bcf47e4a70684b64edc2c2f8cf9786182",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatB8Orbit/52966d511349afa7a96adf131f3efb4bcf47e4a70684b64edc2c2f8cf9786182.glb"
+  },
+  {
+   "id": "Passat2021Orbit",
+   "title": "Passat 2021 · 330TSI",
+   "asset": "models/Passat2021Orbit.glb",
+   "size": 8587792,
+   "sha256": "9ea207dc9eece9f130fb2f0b1ced142195e6a85ec2cadc72a1dd6c06be6234f8",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Passat2021Orbit/9ea207dc9eece9f130fb2f0b1ced142195e6a85ec2cadc72a1dd6c06be6234f8.glb"
+  },
+  {
+   "id": "Passat330Orbit",
+   "title": "Passat 330TSI",
+   "asset": "models/Passat330Orbit.glb",
+   "size": 28921700,
+   "sha256": "0b3c2f94bdd9714f3033fde6a30b7b3aae271e69b35fe49565eb4bc2795a14fd",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Passat330Orbit/0b3c2f94bdd9714f3033fde6a30b7b3aae271e69b35fe49565eb4bc2795a14fd.glb"
+  },
+  {
+   "id": "PassatPHEVOrbit",
+   "title": "Passat B8 PHEV",
+   "asset": "models/PassatPHEVOrbit.glb",
+   "size": 28262676,
+   "sha256": "4c76fc238b8ddafd1a0eb08c23441c127d3b5e628e30a9bfb98539e407382799",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPHEVOrbit/4c76fc238b8ddafd1a0eb08c23441c127d3b5e628e30a9bfb98539e407382799.glb"
+  },
+  {
+   "id": "PassatProOrbit",
+   "title": "Passat Pro 1.5T",
+   "asset": "models/PassatProOrbit.glb",
+   "size": 14479364,
+   "sha256": "c1bdeffda32a2aec262fa4b84008bd3950293582780016401edff31158e679fb",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatProOrbit/c1bdeffda32a2aec262fa4b84008bd3950293582780016401edff31158e679fb.glb"
+  },
+  {
+   "id": "PassatProSportOrbit",
+   "title": "Passat Pro 380TSI",
+   "asset": "models/PassatProSportOrbit.glb",
+   "size": 16673704,
+   "sha256": "d2f9c56085926d7d0e6e37f5d4b9b3e78b9e3925c074557cbeb54707f4bcfbd0",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatProSportOrbit/d2f9c56085926d7d0e6e37f5d4b9b3e78b9e3925c074557cbeb54707f4bcfbd0.glb"
+  },
+  {
+   "id": "TiguanLOrbit",
+   "title": "Tiguan L",
+   "asset": "models/TiguanLOrbit.glb",
+   "size": 39412048,
+   "sha256": "bbff82aa9f3336b18210bd2eb4af53dff600b7ae154a3d33b90f7790bf5d3f35",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLOrbit/bbff82aa9f3336b18210bd2eb4af53dff600b7ae154a3d33b90f7790bf5d3f35.glb"
+  },
+  {
+   "id": "TiguanLProOrbit",
+   "title": "Tiguan L Pro",
+   "asset": "models/TiguanLProOrbit.glb",
+   "size": 15261800,
+   "sha256": "51270825f8f7e735e63a31798b97c40d35d83ad85fcd271dda7a371ea4900d48",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLProOrbit/51270825f8f7e735e63a31798b97c40d35d83ad85fcd271dda7a371ea4900d48.glb"
+  },
+  {
+   "id": "ViloranOrbit",
+   "title": "Viloran",
+   "asset": "models/ViloranOrbit.glb",
+   "size": 15464196,
+   "sha256": "a10833cb861dbf31dfd16f45899c34eaea170cffa73ec739f5db70a527f4ea49",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ViloranOrbit/a10833cb861dbf31dfd16f45899c34eaea170cffa73ec739f5db70a527f4ea49.glb"
+  },
+  {
+   "id": "IDROrbit",
+   "title": "Volkswagen ID.R · 彩蛋",
+   "asset": "models/IDROrbit.glb",
+   "size": 11002764,
+   "sha256": "f657f2215c3aaf069aa5595e8936ce2091612dcb8deaeb11a3ee7d135e45d763",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/IDROrbit/f657f2215c3aaf069aa5595e8936ce2091612dcb8deaeb11a3ee7d135e45d763.glb"
+  },
+  {
+   "id": "LamandoGTS2027Orbit",
+   "title": "凌渡 L 2027 · GTS 凌风百万纪念版",
+   "asset": "models/LamandoGTS2027Orbit.glb",
+   "size": 16878336,
+   "sha256": "240320c8fd401afd7970e3d5a4e7ab036524a122072b30743ec43a1d24cb4fe4",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoGTS2027Orbit/240320c8fd401afd7970e3d5a4e7ab036524a122072b30743ec43a1d24cb4fe4.glb"
+  },
+  {
+   "id": "Lamando280FlashOrbit",
+   "title": "凌渡 L · 老款 · 280TSI 炫辣版",
+   "asset": "models/Lamando280FlashOrbit.glb",
+   "size": 26511440,
+   "sha256": "2b7f18bb5a3e1b9b1bc9a6d7535c61bdae99a07e4e3ceedc5c879b19a18b4153",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Lamando280FlashOrbit/2b7f18bb5a3e1b9b1bc9a6d7535c61bdae99a07e4e3ceedc5c879b19a18b4153.glb"
+  },
+  {
+   "id": "Lamando280HotOrbit",
+   "title": "凌渡 L · 老款 · 280TSI 热辣版",
+   "asset": "models/Lamando280HotOrbit.glb",
+   "size": 27097652,
+   "sha256": "6d85133fc26b54b226531605a59576e15854819f6d5e0a06602155007ce877c7",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Lamando280HotOrbit/6d85133fc26b54b226531605a59576e15854819f6d5e0a06602155007ce877c7.glb"
+  },
+  {
+   "id": "Lamando280FlagshipOrbit",
+   "title": "凌渡 L · 老款 · 280TSI 超辣旗舰版",
+   "asset": "models/Lamando280FlagshipOrbit.glb",
+   "size": 28137912,
+   "sha256": "99735a1bd672a26db90e170aa8f9c5117e0c94be2acf1ed33390b9eea40c66ad",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Lamando280FlagshipOrbit/99735a1bd672a26db90e170aa8f9c5117e0c94be2acf1ed33390b9eea40c66ad.glb"
+  },
+  {
+   "id": "Lamando280CoolOrbit",
+   "title": "凌渡 L · 老款 · 280TSI 酷辣版",
+   "asset": "models/Lamando280CoolOrbit.glb",
+   "size": 26129720,
+   "sha256": "a8391a5477e07e4f0ad590868ec198e308c7265c8a724b2cf5c418a379bd6071",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Lamando280CoolOrbit/a8391a5477e07e4f0ad590868ec198e308c7265c8a724b2cf5c418a379bd6071.glb"
+  },
+  {
+   "id": "PassatStarryLongyaoOrbit",
+   "title": "帕萨特 2026 · 380TSI 星空龙耀",
+   "asset": "models/PassatStarryLongyaoOrbit.glb",
+   "size": 17448396,
+   "sha256": "268ea8e8dbc61f7588b175a50f50e962f66ccc8f78097f4f7d8e70610163adc4",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatStarryLongyaoOrbit/268ea8e8dbc61f7588b175a50f50e962f66ccc8f78097f4f7d8e70610163adc4.glb"
+  },
+  {
+   "id": "PassatLongyaoOrbit",
+   "title": "帕萨特 2026 · 380TSI 龙耀",
+   "asset": "models/PassatLongyaoOrbit.glb",
+   "size": 16491792,
+   "sha256": "d245a41853cee7612fe815b92815fe32e99435aa60b4e3247aa9f3f31ba70671",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatLongyaoOrbit/d245a41853cee7612fe815b92815fe32e99435aa60b4e3247aa9f3f31ba70671.glb"
+  },
+  {
+   "id": "PassatLongtengOrbit",
+   "title": "帕萨特 2026 · 380TSI 龙腾",
+   "asset": "models/PassatLongtengOrbit.glb",
+   "size": 16523880,
+   "sha256": "4aa8658ecbdae184900c13620e850314d06eb618c5426572f75e409fcb463ddf",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatLongtengOrbit/4aa8658ecbdae184900c13620e850314d06eb618c5426572f75e409fcb463ddf.glb"
+  },
+  {
+   "id": "PassatPro2026LongtengOrbit",
+   "title": "帕萨特 Pro · 2026 · 300TSI 龙腾版",
+   "asset": "models/PassatPro2026LongtengOrbit.glb",
+   "size": 29317252,
+   "sha256": "2e7c1d6122fd0ca5263074f24573fc2d8f3cdf9995f16eb7b1c1fab04a97e749",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2026LongtengOrbit/2e7c1d6122fd0ca5263074f24573fc2d8f3cdf9995f16eb7b1c1fab04a97e749.glb"
+  },
+  {
+   "id": "PassatPro2026StarryOrbit",
+   "title": "帕萨特 Pro · 2026 · 380TSI 星空龙尊版 · 19 吋星跃",
+   "asset": "models/PassatPro2026StarryOrbit.glb",
+   "size": 36181708,
+   "sha256": "c037d9347b68d1f7c0fc1eae9ccd9dba99cc0720d531941466a72594b3d67bf1",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2026StarryOrbit/c037d9347b68d1f7c0fc1eae9ccd9dba99cc0720d531941466a72594b3d67bf1.glb"
+  },
+  {
+   "id": "PassatPro2026BlackWarriorOrbit",
+   "title": "帕萨特 Pro · 2026 · 380TSI 星空龙尊版 · 黑武士／19 吋曜夜",
+   "asset": "models/PassatPro2026BlackWarriorOrbit.glb",
+   "size": 36438284,
+   "sha256": "41437d53ed4821ad43383ad41d2736cef3a7c458149885623a5cc3dd5bc5260f",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2026BlackWarriorOrbit/41437d53ed4821ad43383ad41d2736cef3a7c458149885623a5cc3dd5bc5260f.glb"
+  },
+  {
+   "id": "PassatPro2026GuangfuOrbit",
+   "title": "帕萨特 Pro · 2026 · 380TSI 龙尊版 · 19 吋光辐",
+   "asset": "models/PassatPro2026GuangfuOrbit.glb",
+   "size": 30568800,
+   "sha256": "2fa175e3e99cc4e68fa940cfff2644115ec69860a58e4e181696bcb0224a1652",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2026GuangfuOrbit/2fa175e3e99cc4e68fa940cfff2644115ec69860a58e4e181696bcb0224a1652.glb"
+  },
+  {
+   "id": "PassatPro2027LuxuryOrbit",
+   "title": "帕萨特 Pro · 2027 · 300TSI 豪华版",
+   "asset": "models/PassatPro2027LuxuryOrbit.glb",
+   "size": 29642748,
+   "sha256": "957bf35500c8db552630746855fce1d8c43e7c8fd9ddd6fac1c94a4a55e2761a",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2027LuxuryOrbit/957bf35500c8db552630746855fce1d8c43e7c8fd9ddd6fac1c94a4a55e2761a.glb"
+  },
+  {
+   "id": "PassatPro2027StarryBlackOrbit",
+   "title": "帕萨特 Pro · 2027 · 300TSI 豪华版 · 星空酷黑",
+   "asset": "models/PassatPro2027StarryBlackOrbit.glb",
+   "size": 34659712,
+   "sha256": "feeb4dc3811479af59eb4a480dd8f640e7850a1840026897cce23eacfb38091f",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2027StarryBlackOrbit/feeb4dc3811479af59eb4a480dd8f640e7850a1840026897cce23eacfb38091f.glb"
+  },
+  {
+   "id": "PassatPro2027FlagshipOrbit",
+   "title": "帕萨特 Pro · 2027 · 380TSI 旗舰版 · 19 吋光辐",
+   "asset": "models/PassatPro2027FlagshipOrbit.glb",
+   "size": 29447672,
+   "sha256": "1e7c769ec67fdabde4341da900beffce2c80103f6f594a9f13e44903efa2a5cc",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2027FlagshipOrbit/1e7c769ec67fdabde4341da900beffce2c80103f6f594a9f13e44903efa2a5cc.glb"
+  },
+  {
+   "id": "PassatPro2027StarryWheelsOrbit",
+   "title": "帕萨特 Pro · 2027 · 380TSI 旗舰版 · 星空酷黑／19 吋星跃",
+   "asset": "models/PassatPro2027StarryWheelsOrbit.glb",
+   "size": 35060580,
+   "sha256": "ba103dddd7eabbec5ef36699d89333ec0d74bf6d87c3b7a518217961b7b6bc1c",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2027StarryWheelsOrbit/ba103dddd7eabbec5ef36699d89333ec0d74bf6d87c3b7a518217961b7b6bc1c.glb"
+  },
+  {
+   "id": "PassatPro2027BlackWarriorOrbit",
+   "title": "帕萨特 Pro · 2027 · 380TSI 旗舰版 · 星空黑武士",
+   "asset": "models/PassatPro2027BlackWarriorOrbit.glb",
+   "size": 35308348,
+   "sha256": "bebc43119e66eaf0e67004b69606d11d3ca440229270fa082e5ef7704dbb59db",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPro2027BlackWarriorOrbit/bebc43119e66eaf0e67004b69606d11d3ca440229270fa082e5ef7704dbb59db.glb"
+  },
+  {
+   "id": "PassatEProOrbit",
+   "title": "帕萨特 ePro 2026 · 旗舰版",
+   "asset": "models/PassatEProOrbit.glb",
+   "size": 21001896,
+   "sha256": "46944fa7ae8d58fe834f4d6ea9830ff8cfc0cc2d923f9a5d93ebe050052e8375",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatEProOrbit/46944fa7ae8d58fe834f4d6ea9830ff8cfc0cc2d923f9a5d93ebe050052e8375.glb"
+  },
+  {
+   "id": "Passat3302023LuxuryOrbit",
+   "title": "帕萨特 · 2023 · 330TSI 豪华版",
+   "asset": "models/Passat3302023LuxuryOrbit.glb",
+   "size": 21837576,
+   "sha256": "2413ef20536122734e0f8b1cea5e3e17a06b64ba34a027cafccf18ca24bfa397",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Passat3302023LuxuryOrbit/2413ef20536122734e0f8b1cea5e3e17a06b64ba34a027cafccf18ca24bfa397.glb"
+  },
+  {
+   "id": "Passat3302024EliteOrbit",
+   "title": "帕萨特 · 2024 · 330TSI 经典前脸精英版",
+   "asset": "models/Passat3302024EliteOrbit.glb",
+   "size": 26927448,
+   "sha256": "b3e35bf04aac09d7376022d533060788ff9305f296fb10474b7ebc6ccc66d849",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Passat3302024EliteOrbit/b3e35bf04aac09d7376022d533060788ff9305f296fb10474b7ebc6ccc66d849.glb"
+  },
+  {
+   "id": "PassatPHEVEliteOrbit",
+   "title": "帕萨特 插混 · 老款 · 精英版",
+   "asset": "models/PassatPHEVEliteOrbit.glb",
+   "size": 21265032,
+   "sha256": "9d22eadf2027a1ceaa3e8f301b1ce71d459e04b0340252aa1eeb86cf3563472e",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPHEVEliteOrbit/9d22eadf2027a1ceaa3e8f301b1ce71d459e04b0340252aa1eeb86cf3563472e.glb"
+  },
+  {
+   "id": "PassatPHEVLuxuryOrbit",
+   "title": "帕萨特 插混 · 老款 · 豪华版",
+   "asset": "models/PassatPHEVLuxuryOrbit.glb",
+   "size": 21146260,
+   "sha256": "a4775c4ca02a9d761de708f2fb9db6fd7d7122eedee4985c07ebb5f5f4102248",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPHEVLuxuryOrbit/a4775c4ca02a9d761de708f2fb9db6fd7d7122eedee4985c07ebb5f5f4102248.glb"
+  },
+  {
+   "id": "TayronLOrbit",
+   "title": "探岳 L · 新款官网展示模型",
+   "asset": "models/TayronLOrbit.glb",
+   "size": 8678832,
+   "sha256": "87ffbd112df080b3cf20d58f1c989a14d246a2b3e1e1d1db924a03fc8e69fa40",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TayronLOrbit/87ffbd112df080b3cf20d58f1c989a14d246a2b3e1e1d1db924a03fc8e69fa40.glb"
+  },
+  {
+   "id": "TayronRLineOrbit",
+   "title": "探岳 R-Line · 官网模型",
+   "asset": "models/TayronRLineOrbit.glb",
+   "size": 19846512,
+   "sha256": "894e88b74e57bb1f5b0d734188e48a78c2f0a3af066cd3f9394f7a1e3bfe3472",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TayronRLineOrbit/894e88b74e57bb1f5b0d734188e48a78c2f0a3af066cd3f9394f7a1e3bfe3472.glb"
+  },
+  {
+   "id": "TayronXOrbit",
+   "title": "探岳 X · 2024 · 一汽大众官网展厅",
+   "asset": "models/TayronXOrbit.glb",
+   "size": 21245780,
+   "sha256": "9c3c34352d46df8e00d42f7b10249f676d4a23be206c7c0dfa5c2a69fa4633d1",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TayronXOrbit/9c3c34352d46df8e00d42f7b10249f676d4a23be206c7c0dfa5c2a69fa4633d1.glb"
+  },
+  {
+   "id": "TRocOrbit",
+   "title": "探歌 2026 · 300TSI 自动星光版 · 官网展厅外观",
+   "asset": "models/TRocOrbit.glb",
+   "size": 16630628,
+   "sha256": "b36bdf643917f079ed5db83c4bdece30cf261f557161045b8e5102c8d7f5359e",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TRocOrbit/b36bdf643917f079ed5db83c4bdece30cf261f557161045b8e5102c8d7f5359e.glb"
+  },
+  {
+   "id": "TRocChenguangOrbit",
+   "title": "探歌 2026 · 300TSI 自动辰光版 · 同色车顶",
+   "asset": "models/TRocChenguangOrbit.glb",
+   "size": 16630488,
+   "sha256": "20700eb85045f53c55d7524142ebe45ea75a3780307711c1d05e86b7a7324374",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TRocChenguangOrbit/20700eb85045f53c55d7524142ebe45ea75a3780307711c1d05e86b7a7324374.glb"
+  },
+  {
+   "id": "Tavendor2025Orbit",
+   "title": "揽巡 2025 · 380TSI 四驱 R-Line 巡游众享款",
+   "asset": "models/Tavendor2025Orbit.glb",
+   "size": 22435740,
+   "sha256": "1f50dec5c56a172036e830af94de7f3cac95c14f261ca2d1e5bbf0555e595de8",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Tavendor2025Orbit/1f50dec5c56a172036e830af94de7f3cac95c14f261ca2d1e5bbf0555e595de8.glb"
+  },
+  {
+   "id": "Tharu2026YuezunOrbit",
+   "title": "新途岳 · 2026 · 300TSI 月尊版",
+   "asset": "models/Tharu2026YuezunOrbit.glb",
+   "size": 14639808,
+   "sha256": "923455ca624152d736d369f7dd22dbb9e0274b6a542facf3cb218d02f2521dc5",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Tharu2026YuezunOrbit/923455ca624152d736d369f7dd22dbb9e0274b6a542facf3cb218d02f2521dc5.glb"
+  },
+  {
+   "id": "LavidaFiveMillionStarryOrbit",
+   "title": "朗逸 2026 · 1.5L 五百万星空版",
+   "asset": "models/LavidaFiveMillionStarryOrbit.glb",
+   "size": 22169516,
+   "sha256": "49294e2d7027938b9ab0cfffa8140f7b42605a83a80111e970eb769a0a68defd",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaFiveMillionStarryOrbit/49294e2d7027938b9ab0cfffa8140f7b42605a83a80111e970eb769a0a68defd.glb"
+  },
+  {
+   "id": "LavidaProStarryOrbit",
+   "title": "朗逸 Pro 2026 · 300TSI 星空智逸版",
+   "asset": "models/LavidaProStarryOrbit.glb",
+   "size": 16256340,
+   "sha256": "cb108b98ccda2b13b379558210d5f9c200fea47794fb5b38d303fdfbf16b36c7",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaProStarryOrbit/cb108b98ccda2b13b379558210d5f9c200fea47794fb5b38d303fdfbf16b36c7.glb"
+  },
+  {
+   "id": "LavidaProOrbit",
+   "title": "朗逸 Pro 2026 · 300TSI 智逸版",
+   "asset": "models/LavidaProOrbit.glb",
+   "size": 11191468,
+   "sha256": "460bbb320fa689bf78e7bcaabf779c1ec23bf1802a61df2ff3a06425902be936",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaProOrbit/460bbb320fa689bf78e7bcaabf779c1ec23bf1802a61df2ff3a06425902be936.glb"
+  },
+  {
+   "id": "AtlasUSOrbit",
+   "title": "美规途昂 · 2024 · 20 寸轮毂",
+   "asset": "models/AtlasUSOrbit.glb",
+   "size": 19750176,
+   "sha256": "08e628842e12891e4b7c2a60532825b443ab70c4156e3c61e6912a5895578bbd",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/AtlasUSOrbit/08e628842e12891e4b7c2a60532825b443ab70c4156e3c61e6912a5895578bbd.glb"
+  },
+  {
+   "id": "MagotanB85Orbit",
+   "title": "迈腾 B8.5 · 380TSI · 200 万辆纪念版",
+   "asset": "models/MagotanB85Orbit.glb",
+   "size": 16774060,
+   "sha256": "cc5395e27e346b5bda8dd8f07a425f05a92254457b73d8168c4e87d5d1388f13",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/MagotanB85Orbit/cc5395e27e346b5bda8dd8f07a425f05a92254457b73d8168c4e87d5d1388f13.glb"
+  },
+  {
+   "id": "MagotanB9Orbit",
+   "title": "迈腾 B9 · 2024",
+   "asset": "models/MagotanB9Orbit.glb",
+   "size": 15171112,
+   "sha256": "a09172471bdd10f9c25772c681baf2e6fb41e8ea842ae81a8ebd00749a91b95d",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/MagotanB9Orbit/a09172471bdd10f9c25772c681baf2e6fb41e8ea842ae81a8ebd00749a91b95d.glb"
+  },
+  {
+   "id": "Tharu2021FlagshipOrbit",
+   "title": "途岳 · 2021 · 330TSI 四驱旗舰版",
+   "asset": "models/Tharu2021FlagshipOrbit.glb",
+   "size": 13245800,
+   "sha256": "6dbcb341a95ee93ded2398736b0cd01372c6031ee442a1eb3325a604c2ec8ac8",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Tharu2021FlagshipOrbit/6dbcb341a95ee93ded2398736b0cd01372c6031ee442a1eb3325a604c2ec8ac8.glb"
+  },
+  {
+   "id": "TeramontOrbit",
+   "title": "途昂 2025 · 530 V6 · 21 寸轮毂",
+   "asset": "models/TeramontOrbit.glb",
+   "size": 25529212,
+   "sha256": "3a4219d085a6d68a0e82accef94517afd892f95dcf50341665059d958253206f",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontOrbit/3a4219d085a6d68a0e82accef94517afd892f95dcf50341665059d958253206f.glb"
+  },
+  {
+   "id": "TeramontProOrbit",
+   "title": "途昂 Pro 2026 · 450TSI · 21 寸轮毂",
+   "asset": "models/TeramontProOrbit.glb",
+   "size": 11971476,
+   "sha256": "93f8e6d51bfa5ed3a20ad7110447706b5b6d5386d0815cf063e7a6edf0d0f91c",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontProOrbit/93f8e6d51bfa5ed3a20ad7110447706b5b6d5386d0815cf063e7a6edf0d0f91c.glb"
+  },
+  {
+   "id": "TeramontXLongyaoOrbit",
+   "title": "途昂 X 2024 · 380TSI 四驱龙耀版",
+   "asset": "models/TeramontXLongyaoOrbit.glb",
+   "size": 25113444,
+   "sha256": "e6a4a953308f613e2bc032351ea0151864aa2260b3958e6a2e121f62aaaeaf27",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontXLongyaoOrbit/e6a4a953308f613e2bc032351ea0151864aa2260b3958e6a2e121f62aaaeaf27.glb"
+  },
+  {
+   "id": "TeramontXOrbit",
+   "title": "途昂 X 2025 · 380TSI 四驱出众版",
+   "asset": "models/TeramontXOrbit.glb",
+   "size": 25663044,
+   "sha256": "2b9398a1e0b3748d25f730ca082e33af7a5c3c97a255f4a864a34f193a4f2d2b",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontXOrbit/2b9398a1e0b3748d25f730ca082e33af7a5c3c97a255f4a864a34f193a4f2d2b.glb"
+  },
+  {
+   "id": "TiguanL2026RLineOrbit",
+   "title": "途观 L · 2026 · 330TSI R-Line 龙耀版",
+   "asset": "models/TiguanL2026RLineOrbit.glb",
+   "size": 18571912,
+   "sha256": "403423719124870caf5dd505e76591ec5b7c692e4cb627de1f38a61683ece874",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanL2026RLineOrbit/403423719124870caf5dd505e76591ec5b7c692e4cb627de1f38a61683ece874.glb"
+  },
+  {
+   "id": "Golf85GTICNOrbit",
+   "title": "高尔夫 A8.5 GTI · 一汽大众 · 官网展厅",
+   "asset": "models/Golf85GTICNOrbit.glb",
+   "size": 14449552,
+   "sha256": "28db1f03ee2e9f5ada4a4e1efd326534c4b021a0ab919796ff6e4839b310f92a",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Golf85GTICNOrbit/28db1f03ee2e9f5ada4a4e1efd326534c4b021a0ab919796ff6e4839b310f92a.glb"
+  },
+  {
+   "id": "LavidaXR2026Orbit",
+   "title": "朗逸新锐 2026 · 1.5L 出众新愿版",
+   "asset": "models/LavidaXR2026Orbit.glb",
+   "size": 17991632,
+   "sha256": "b01e8d48e5cafc7d72994761d023ec3b3c2804acc1ba6d1bc7af487c103de4f5",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaXR2026Orbit/b01e8d48e5cafc7d72994761d023ec3b3c2804acc1ba6d1bc7af487c103de4f5.glb"
+  },
+  {
+   "id": "Sagitar2024Orbit",
+   "title": "速腾 · 2021–2025 · 自备 Jetta 改制模型",
+   "asset": "models/Sagitar2024Orbit.glb",
+   "size": 11032616,
+   "sha256": "5931761c7bfbbd01127a831116133d1d90e6c3afb3465df3535515d23fbaf1c0",
+   "kind": "body",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Sagitar2024Orbit/5931761c7bfbbd01127a831116133d1d90e6c3afb3465df3535515d23fbaf1c0.glb"
+  },
+  {
+   "id": "ID3FactoryStandardWheels",
+   "title": "ID.3 · 原厂标配款",
+   "asset": "models/ID3FactoryStandardWheels.glb",
+   "size": 2498980,
+   "sha256": "2e3eb06e5f9e8308b689a45ddadffd47e549abd61da766b5954fe09c7ca4deb0",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3FactoryStandardWheels/2e3eb06e5f9e8308b689a45ddadffd47e549abd61da766b5954fe09c7ca4deb0.glb"
+  },
+  {
+   "id": "ID3FactoryPremiumWheels",
+   "title": "ID.3 · 原厂高配款",
+   "asset": "models/ID3FactoryPremiumWheels.glb",
+   "size": 2276384,
+   "sha256": "974d4546ee29ab41b7329099e3fcdc92e90352988adeacfd421c8c65abb1fcaa",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3FactoryPremiumWheels/974d4546ee29ab41b7329099e3fcdc92e90352988adeacfd421c8c65abb1fcaa.glb"
+  },
+  {
+   "id": "ID3Factory20Wheels",
+   "title": "ID.3 · 20 吋原厂选装款",
+   "asset": "models/ID3Factory20Wheels.glb",
+   "size": 2343752,
+   "sha256": "d22572a7bb997c085938d2e516db99d62b8456dd0b01ebd8b04b965397d60498",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3Factory20Wheels/d22572a7bb997c085938d2e516db99d62b8456dd0b01ebd8b04b965397d60498.glb"
+  },
+  {
+   "id": "ID4X19Wheels",
+   "title": "ID.4 X · 19 吋双色浮光",
+   "asset": "models/ID4X19Wheels.glb",
+   "size": 849660,
+   "sha256": "67018a84b6ab6a31ff42ff89932a191849d114b8cd6becad4c266b98cd225e04",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4X19Wheels/67018a84b6ab6a31ff42ff89932a191849d114b8cd6becad4c266b98cd225e04.glb"
+  },
+  {
+   "id": "ID4X20Wheels",
+   "title": "ID.4 X · 20 吋双色流光",
+   "asset": "models/ID4X20Wheels.glb",
+   "size": 1155700,
+   "sha256": "b8ed1034240198e9a43aeb93725d9c110c81692765e0b6a569e90268b20f8208",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4X20Wheels/b8ed1034240198e9a43aeb93725d9c110c81692765e0b6a569e90268b20f8208.glb"
+  },
+  {
+   "id": "ID6X19Wheels",
+   "title": "ID.6 X · 19 吋双色浮光",
+   "asset": "models/ID6X19Wheels.glb",
+   "size": 2023036,
+   "sha256": "76a0de4826e5b72b22ebd63a431b88f235b28709ae23edf96adfa30bf2711693",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID6X19Wheels/76a0de4826e5b72b22ebd63a431b88f235b28709ae23edf96adfa30bf2711693.glb"
+  },
+  {
+   "id": "ID6X20Wheels",
+   "title": "ID.6 X · 20 吋双色跃影",
+   "asset": "models/ID6X20Wheels.glb",
+   "size": 2066028,
+   "sha256": "360c6ae149e407dfbe3b5534f2bebcc6da528c070eb457f719897d7fa2c58497",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID6X20Wheels/360c6ae149e407dfbe3b5534f2bebcc6da528c070eb457f719897d7fa2c58497.glb"
+  },
+  {
+   "id": "ID6X21Wheels",
+   "title": "ID.6 X · 21 吋双色星驰",
+   "asset": "models/ID6X21Wheels.glb",
+   "size": 2029080,
+   "sha256": "cd471869876e7b46d99eb2c88b78dacc622b4aa74a7807861049e48c45ae8f2d",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID6X21Wheels/cd471869876e7b46d99eb2c88b78dacc622b4aa74a7807861049e48c45ae8f2d.glb"
+  },
+  {
+   "id": "TiguanL18Wheels",
+   "title": "途观 L · 18 吋旋翼式",
+   "asset": "models/TiguanL18Wheels.glb",
+   "size": 959156,
+   "sha256": "5836d6ef0ff56a4460df53f66d56c3d7d54f61ded16711a1c2f827190625d19f",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanL18Wheels/5836d6ef0ff56a4460df53f66d56c3d7d54f61ded16711a1c2f827190625d19f.glb"
+  },
+  {
+   "id": "TiguanL19Wheels",
+   "title": "途观 L · 19 吋 R-Line 精工",
+   "asset": "models/TiguanL19Wheels.glb",
+   "size": 1135288,
+   "sha256": "d8891ebab902c62891e6116a8ba6ad2a1d1c95b0b49b4e6c65eabe11515e78c0",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanL19Wheels/d8891ebab902c62891e6116a8ba6ad2a1d1c95b0b49b4e6c65eabe11515e78c0.glb"
+  },
+  {
+   "id": "TiguanLPro18Wheels",
+   "title": "途观 L Pro · 18 吋风行",
+   "asset": "models/TiguanLPro18Wheels.glb",
+   "size": 2007716,
+   "sha256": "61fa6594a9e92e346326d676aa06ec631b2979a1c60a71487f7d7525d4e90ed8",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro18Wheels/61fa6594a9e92e346326d676aa06ec631b2979a1c60a71487f7d7525d4e90ed8.glb"
+  },
+  {
+   "id": "TiguanLPro19Wheels",
+   "title": "途观 L Pro · 19 吋驭风",
+   "asset": "models/TiguanLPro19Wheels.glb",
+   "size": 2225432,
+   "sha256": "e4060548e27600f0eb25f4d6a60856f0b2224c0d08185d1b0cbc5f36fe385b13",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro19Wheels/e4060548e27600f0eb25f4d6a60856f0b2224c0d08185d1b0cbc5f36fe385b13.glb"
+  },
+  {
+   "id": "TiguanLPro20Wheels",
+   "title": "途观 L Pro · 20 吋凌风",
+   "asset": "models/TiguanLPro20Wheels.glb",
+   "size": 2386692,
+   "sha256": "e4345899d38b7afd19f0e9eaf2fc70766f6be6d5a419da792564a8fc22942a96",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro20Wheels/e4345899d38b7afd19f0e9eaf2fc70766f6be6d5a419da792564a8fc22942a96.glb"
+  },
+  {
+   "id": "TiguanLPro20BlackWheels",
+   "title": "途观 L Pro · 20 吋酷黑运动款",
+   "asset": "models/TiguanLPro20BlackWheels.glb",
+   "size": 2386468,
+   "sha256": "05e49242dd6266bafd10bbe6b99bad75a6a17fcaa31d3dc36629afa224c60df6",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro20BlackWheels/05e49242dd6266bafd10bbe6b99bad75a6a17fcaa31d3dc36629afa224c60df6.glb"
+  },
+  {
+   "id": "TeramontLuxuryWheels",
+   "title": "途昂 · 原厂豪华版轮毂",
+   "asset": "models/TeramontLuxuryWheels.glb",
+   "size": 2413500,
+   "sha256": "fcbc3a0b51f6265c9d5c28871c38b61643fc26ae623459bbfae2efce3606c859",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontLuxuryWheels/fcbc3a0b51f6265c9d5c28871c38b61643fc26ae623459bbfae2efce3606c859.glb"
+  },
+  {
+   "id": "TeramontComfortWheels",
+   "title": "途昂 · 原厂尊崇豪华版轮毂",
+   "asset": "models/TeramontComfortWheels.glb",
+   "size": 2288804,
+   "sha256": "f00928623f09b39d5f6a29ceb963e8e60e8e7358e5d73a3ab6276074f7f7cf9f",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontComfortWheels/f00928623f09b39d5f6a29ceb963e8e60e8e7358e5d73a3ab6276074f7f7cf9f.glb"
+  },
+  {
+   "id": "Teramont21Wheels",
+   "title": "途昂 · 21 吋原厂选装款",
+   "asset": "models/Teramont21Wheels.glb",
+   "size": 2669024,
+   "sha256": "e2dc9d6660cb73edf71bc0f4ebf8b91c8625bddd0d17d554188b095a3552045f",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Teramont21Wheels/e2dc9d6660cb73edf71bc0f4ebf8b91c8625bddd0d17d554188b095a3552045f.glb"
+  },
+  {
+   "id": "TeramontPro20Wheels",
+   "title": "途昂 Pro · 20 吋锋翼",
+   "asset": "models/TeramontPro20Wheels.glb",
+   "size": 1133320,
+   "sha256": "bde05d9ab341926a929a6d420c8ed18dbf8b9bdd202e02b50a76889a44167dac",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontPro20Wheels/bde05d9ab341926a929a6d420c8ed18dbf8b9bdd202e02b50a76889a44167dac.glb"
+  },
+  {
+   "id": "TeramontPro21QuietWheels",
+   "title": "途昂 Pro · 21 吋静音款",
+   "asset": "models/TeramontPro21QuietWheels.glb",
+   "size": 1093932,
+   "sha256": "b89fcea255714306956a2cea1b0362133ed498dd185e2bbece7c3fa2b40be8ff",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontPro21QuietWheels/b89fcea255714306956a2cea1b0362133ed498dd185e2bbece7c3fa2b40be8ff.glb"
+  },
+  {
+   "id": "TeramontPro21SportWheels",
+   "title": "途昂 Pro · 21 吋 R-Line 酷黑",
+   "asset": "models/TeramontPro21SportWheels.glb",
+   "size": 1095936,
+   "sha256": "0e17352f30765f50eb1b4b7f8d3a6a67884567ffb271952a3f5a4db1810bc908",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontPro21SportWheels/0e17352f30765f50eb1b4b7f8d3a6a67884567ffb271952a3f5a4db1810bc908.glb"
+  },
+  {
+   "id": "TeramontXLuxuryWheels",
+   "title": "途昂 X · 原厂豪华版轮毂",
+   "asset": "models/TeramontXLuxuryWheels.glb",
+   "size": 2159040,
+   "sha256": "b8b1d75efaca028dd29085491d12c6f4a8329814e293a357a694f66489173eec",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontXLuxuryWheels/b8b1d75efaca028dd29085491d12c6f4a8329814e293a357a694f66489173eec.glb"
+  },
+  {
+   "id": "TeramontX20Wheels",
+   "title": "途昂 X · 20 吋精车光影",
+   "asset": "models/TeramontX20Wheels.glb",
+   "size": 2373788,
+   "sha256": "da3fb61d95b4e4c10c5bfc7295a6463153077936aec8f1de40de9cfce50a6ab3",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontX20Wheels/da3fb61d95b4e4c10c5bfc7295a6463153077936aec8f1de40de9cfce50a6ab3.glb"
+  },
+  {
+   "id": "TeramontX21Wheels",
+   "title": "途昂 X · 21 吋原厂选装款",
+   "asset": "models/TeramontX21Wheels.glb",
+   "size": 2280124,
+   "sha256": "d02063795b1aa3f236a57097af19c6cdd522fd7eb983f2bc8d82010a11de1583",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TeramontX21Wheels/d02063795b1aa3f236a57097af19c6cdd522fd7eb983f2bc8d82010a11de1583.glb"
+  },
+  {
+   "id": "Tharu17Wheels",
+   "title": "途岳 · 17 吋月银清晖",
+   "asset": "models/Tharu17Wheels.glb",
+   "size": 2216572,
+   "sha256": "95a88ee85a9ebfcdf94750a4472232a2e455b854ea11d3a936baf931dd2d6c2f",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Tharu17Wheels/95a88ee85a9ebfcdf94750a4472232a2e455b854ea11d3a936baf931dd2d6c2f.glb"
+  },
+  {
+   "id": "Tharu18GlowWheels",
+   "title": "途岳 · 18 吋月映暮光",
+   "asset": "models/Tharu18GlowWheels.glb",
+   "size": 1256996,
+   "sha256": "c1b8b37d8910a13d4249e6a87752e84b47b3f4475a391ce1c57193a33753fd3a",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Tharu18GlowWheels/c1b8b37d8910a13d4249e6a87752e84b47b3f4475a391ce1c57193a33753fd3a.glb"
+  },
+  {
+   "id": "Tharu18MeteorWheels",
+   "title": "途岳 · 18 吋月影流星",
+   "asset": "models/Tharu18MeteorWheels.glb",
+   "size": 1341564,
+   "sha256": "0d2d756f01536b0874c680345080f1627d2d1f7b0df9c0b021a5b784abf922c3",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Tharu18MeteorWheels/0d2d756f01536b0874c680345080f1627d2d1f7b0df9c0b021a5b784abf922c3.glb"
+  },
+  {
+   "id": "Tharu18RedWheels",
+   "title": "途岳 · 18 吋月盈红韵",
+   "asset": "models/Tharu18RedWheels.glb",
+   "size": 1261644,
+   "sha256": "89472bfca10d8c84a6baaba2af36b09434d8f103d8c9534fc8df7230f92eb8b9",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Tharu18RedWheels/89472bfca10d8c84a6baaba2af36b09434d8f103d8c9534fc8df7230f92eb8b9.glb"
+  },
+  {
+   "id": "TharuGoldWheels",
+   "title": "途岳 · 暗夜鎏金轮毂",
+   "asset": "models/TharuGoldWheels.glb",
+   "size": 1261796,
+   "sha256": "310975d9811a31f1bc49659318415ea9cbc9e7715c57d4f75a0608d7829c5439",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TharuGoldWheels/310975d9811a31f1bc49659318415ea9cbc9e7715c57d4f75a0608d7829c5439.glb"
+  },
+  {
+   "id": "LamandoLFlagshipWheels",
+   "title": "凌渡 L · 原厂旗舰版轮毂",
+   "asset": "models/LamandoLFlagshipWheels.glb",
+   "size": 2329764,
+   "sha256": "577a4978e95869888bd770144a8978fefb577db33c45a20ac498e56cfd18eb57",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoLFlagshipWheels/577a4978e95869888bd770144a8978fefb577db33c45a20ac498e56cfd18eb57.glb"
+  },
+  {
+   "id": "LamandoL17AWheels",
+   "title": "凌渡 L · 17 吋原厂选装款 A",
+   "asset": "models/LamandoL17AWheels.glb",
+   "size": 2164640,
+   "sha256": "3a0ffd46ca77b4f9a1cc65004fb1ba985a2f53083c35a5d1eb5850b39d011a01",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoL17AWheels/3a0ffd46ca77b4f9a1cc65004fb1ba985a2f53083c35a5d1eb5850b39d011a01.glb"
+  },
+  {
+   "id": "LamandoL17BWheels",
+   "title": "凌渡 L · 17 吋原厂选装款 B",
+   "asset": "models/LamandoL17BWheels.glb",
+   "size": 2164580,
+   "sha256": "c9e5185ab7ca3839b6cc0985ee4be8b26827a446f0654e08a62bf9f36dddbf6c",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoL17BWheels/c9e5185ab7ca3839b6cc0985ee4be8b26827a446f0654e08a62bf9f36dddbf6c.glb"
+  },
+  {
+   "id": "LamandoGTS19BlackWheels",
+   "title": "凌渡 L GTS · 19 吋锋芒熏黑",
+   "asset": "models/LamandoGTS19BlackWheels.glb",
+   "size": 1002536,
+   "sha256": "59fe0d5252cdc6d4a2cb650872d5a6c233bcedf3e46b67ab498297c3a50847b8",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoGTS19BlackWheels/59fe0d5252cdc6d4a2cb650872d5a6c233bcedf3e46b67ab498297c3a50847b8.glb"
+  },
+  {
+   "id": "LamandoGTS19AlloyWheels",
+   "title": "凌渡 L GTS · 19 吋锋芒铝合金",
+   "asset": "models/LamandoGTS19AlloyWheels.glb",
+   "size": 1023388,
+   "sha256": "ba323e4d6586310ab8188d8917e01871efb2cd73d89633bece6a92a3d7d2efd1",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoGTS19AlloyWheels/ba323e4d6586310ab8188d8917e01871efb2cd73d89633bece6a92a3d7d2efd1.glb"
+  },
+  {
+   "id": "LavidaPro15Wheels",
+   "title": "朗逸 Pro · 15 吋五辐",
+   "asset": "models/LavidaPro15Wheels.glb",
+   "size": 943828,
+   "sha256": "39035cde6a2f31b2ef434faf7164b79b34ca554889fbc1831d079e45929f0ceb",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaPro15Wheels/39035cde6a2f31b2ef434faf7164b79b34ca554889fbc1831d079e45929f0ceb.glb"
+  },
+  {
+   "id": "LavidaPro16Wheels",
+   "title": "朗逸 Pro · 16 吋花瓣",
+   "asset": "models/LavidaPro16Wheels.glb",
+   "size": 1015948,
+   "sha256": "d7b5714982bc2c7d7a599c61df06fba7e019403920b1e8afda35e58dc4f0d21e",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaPro16Wheels/d7b5714982bc2c7d7a599c61df06fba7e019403920b1e8afda35e58dc4f0d21e.glb"
+  },
+  {
+   "id": "LavidaPro17Wheels",
+   "title": "朗逸 Pro · 17 吋风驰",
+   "asset": "models/LavidaPro17Wheels.glb",
+   "size": 1093976,
+   "sha256": "4d14b46ed1d89c9adeac81b1d848175d40704ca47ed1f2607eb65a37735f215e",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaPro17Wheels/4d14b46ed1d89c9adeac81b1d848175d40704ca47ed1f2607eb65a37735f215e.glb"
+  },
+  {
+   "id": "ViloranBusinessWheels",
+   "title": "威然 · 原厂商务版轮毂",
+   "asset": "models/ViloranBusinessWheels.glb",
+   "size": 2064216,
+   "sha256": "0e1974e3a39e825995e82dbd9f5bd848ad4b788e3af7c5a8d63f5e0a2c572ccb",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ViloranBusinessWheels/0e1974e3a39e825995e82dbd9f5bd848ad4b788e3af7c5a8d63f5e0a2c572ccb.glb"
+  },
+  {
+   "id": "ViloranFlagshipWheels",
+   "title": "威然 · 原厂旗舰版轮毂",
+   "asset": "models/ViloranFlagshipWheels.glb",
+   "size": 2196404,
+   "sha256": "90e9e9b7f07144528312970cc9104f432a967b32e62be41b459fc6789b00d9af",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ViloranFlagshipWheels/90e9e9b7f07144528312970cc9104f432a967b32e62be41b459fc6789b00d9af.glb"
+  },
+  {
+   "id": "ViloranOptionWheels",
+   "title": "威然 · 原厂 2024 选装轮毂",
+   "asset": "models/ViloranOptionWheels.glb",
+   "size": 1967420,
+   "sha256": "050d9ad7246b47fd2b00b839e1998c53a7cb1402f67a1349f7711d20fdaa724e",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ViloranOptionWheels/050d9ad7246b47fd2b00b839e1998c53a7cb1402f67a1349f7711d20fdaa724e.glb"
+  },
+  {
+   "id": "LavidaLowerWheels",
+   "title": "朗逸 · 原厂满逸版轮毂",
+   "asset": "models/LavidaLowerWheels.glb",
+   "size": 4094376,
+   "sha256": "8fa6506c759826f43daa48f38a41b8a1aee5749c444c24b71aa1f171834e4d12",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaLowerWheels/8fa6506c759826f43daa48f38a41b8a1aee5749c444c24b71aa1f171834e4d12.glb"
+  },
+  {
+   "id": "Lavida17Wheels",
+   "title": "朗逸 · 17 吋原厂选装款",
+   "asset": "models/Lavida17Wheels.glb",
+   "size": 3313716,
+   "sha256": "424653d6657f60908222e70bb7747391dfc667690fbef0dcc69f939a6a57e125",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Lavida17Wheels/424653d6657f60908222e70bb7747391dfc667690fbef0dcc69f939a6a57e125.glb"
+  },
+  {
+   "id": "Golf8GTIFactoryWheels",
+   "title": "高尔夫 GTI · A8 GTI 原模型轮毂",
+   "asset": "models/Golf8GTIFactoryWheels.glb",
+   "size": 2652024,
+   "sha256": "b6ec22465cdf015e3a7bce13630b45dda19cc42c036bfc2798849283f433fe28",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Golf8GTIFactoryWheels/b6ec22465cdf015e3a7bce13630b45dda19cc42c036bfc2798849283f433fe28.glb"
+  },
+  {
+   "id": "Golf85GTIFactoryWheels",
+   "title": "高尔夫 GTI · A8.5 GTI 原模型轮毂",
+   "asset": "models/Golf85GTIFactoryWheels.glb",
+   "size": 3484416,
+   "sha256": "af73804621132808468ed67f3fb9878c5ba164c6a1c29cadcf2e7e46009a38d1",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Golf85GTIFactoryWheels/af73804621132808468ed67f3fb9878c5ba164c6a1c29cadcf2e7e46009a38d1.glb"
+  },
+  {
+   "id": "Golf85GTICNFactoryWheels",
+   "title": "高尔夫 GTI · 国产 A8.5 GTI 原厂展厅轮毂",
+   "asset": "models/Golf85GTICNFactoryWheels.glb",
+   "size": 1914364,
+   "sha256": "5c502d74f73de7cd62a85db18e0f6a81c47b27f75bb283dcd0c17948c982f697",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Golf85GTICNFactoryWheels/5c502d74f73de7cd62a85db18e0f6a81c47b27f75bb283dcd0c17948c982f697.glb"
+  },
+  {
+   "id": "PassatPHEVEliteFactoryWheels",
+   "title": "帕萨特插混 · 原厂精英版轮毂",
+   "asset": "models/PassatPHEVEliteFactoryWheels.glb",
+   "size": 2048716,
+   "sha256": "b6c4e13907f90273e52e45189c63c0af478c2496ae41047dd3b283d1cf30dd76",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPHEVEliteFactoryWheels/b6c4e13907f90273e52e45189c63c0af478c2496ae41047dd3b283d1cf30dd76.glb"
+  },
+  {
+   "id": "ERA5S17Wheels",
+   "title": "ID. ERA 5S · 17 吋原厂轮毂",
+   "asset": "models/ERA5S17Wheels.glb",
+   "size": 2097688,
+   "sha256": "f2c0dd91ec357bcbd0602c3fcdad1ae984b3556481c3de9e0baeef488952affe",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ERA5S17Wheels/f2c0dd91ec357bcbd0602c3fcdad1ae984b3556481c3de9e0baeef488952affe.glb"
+  },
+  {
+   "id": "ERA5S18Wheels",
+   "title": "ID. ERA 5S · 18 吋原厂轮毂",
+   "asset": "models/ERA5S18Wheels.glb",
+   "size": 2174856,
+   "sha256": "ab90deec283938d772dcd390a0f7446f0dd0a42f9dbde3bc98cfed5568690f7b",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ERA5S18Wheels/ab90deec283938d772dcd390a0f7446f0dd0a42f9dbde3bc98cfed5568690f7b.glb"
+  },
+  {
+   "id": "ERA5S19Wheels",
+   "title": "ID. ERA 5S · 19 吋原厂轮毂",
+   "asset": "models/ERA5S19Wheels.glb",
+   "size": 1948620,
+   "sha256": "9bc89d2053c7c9a976e6985c2f28d836485cb1e238c77fa506bed186d348778d",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ERA5S19Wheels/9bc89d2053c7c9a976e6985c2f28d836485cb1e238c77fa506bed186d348778d.glb"
+  },
+  {
+   "id": "ID3GTXJufengWheels",
+   "title": "ID.3 GTX · 20 吋澎湃飓风",
+   "asset": "models/ID3GTXJufengWheels.glb",
+   "size": 841144,
+   "sha256": "c9db087066d58e50d7fde72d4e535972e5ca6005ca5f8abe9f25136a806af259",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3GTXJufengWheels/c9db087066d58e50d7fde72d4e535972e5ca6005ca5f8abe9f25136a806af259.glb"
+  },
+  {
+   "id": "ID3GTXFenghuoWheels",
+   "title": "ID.3 GTX · 20 吋幻影风火",
+   "asset": "models/ID3GTXFenghuoWheels.glb",
+   "size": 894016,
+   "sha256": "cc55e38230f4bdc17af37ce8392b832142b818154c1a6024e51e221f20e7ab1f",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID3GTXFenghuoWheels/cc55e38230f4bdc17af37ce8392b832142b818154c1a6024e51e221f20e7ab1f.glb"
+  },
+  {
+   "id": "LamandoLCoolWheels",
+   "title": "凌渡 L · 原厂酷辣版轮毂",
+   "asset": "models/LamandoLCoolWheels.glb",
+   "size": 2415252,
+   "sha256": "281e349171ad7c2ce422fc5a08d4061fe37f012968cba60663a65397a4db3df0",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoLCoolWheels/281e349171ad7c2ce422fc5a08d4061fe37f012968cba60663a65397a4db3df0.glb"
+  },
+  {
+   "id": "LavidaBasicWheels",
+   "title": "朗逸 · 原厂得逸版轮毂",
+   "asset": "models/LavidaBasicWheels.glb",
+   "size": 3083908,
+   "sha256": "b613cc9bbb36e557e2d36016d54303eebf04fbbb08b84c5688774fcabab7de5b",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LavidaBasicWheels/b613cc9bbb36e557e2d36016d54303eebf04fbbb08b84c5688774fcabab7de5b.glb"
+  },
+  {
+   "id": "PassatPHEVClassicWheels",
+   "title": "帕萨特插混 · 原厂经典款轮毂",
+   "asset": "models/PassatPHEVClassicWheels.glb",
+   "size": 4124324,
+   "sha256": "09595168b9d40abdcebf83085e065b9be9c0cee98713a48b67e9d2af7dde56b9",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/PassatPHEVClassicWheels/09595168b9d40abdcebf83085e065b9be9c0cee98713a48b67e9d2af7dde56b9.glb"
+  },
+  {
+   "id": "TiguanLPro2027ComfortWheels",
+   "title": "途观 L Pro · 2027 舒适版轮毂",
+   "asset": "models/TiguanLPro2027ComfortWheels.glb",
+   "size": 2007716,
+   "sha256": "d8cac5f096baf3a8e421469a1c42786072836d6ec76f6da75d0059355c7b3a1f",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro2027ComfortWheels/d8cac5f096baf3a8e421469a1c42786072836d6ec76f6da75d0059355c7b3a1f.glb"
+  },
+  {
+   "id": "TiguanLPro2027LuxuryWheels",
+   "title": "途观 L Pro · 2027 豪华版轮毂",
+   "asset": "models/TiguanLPro2027LuxuryWheels.glb",
+   "size": 2225756,
+   "sha256": "b72545936d33641f8420058c27ba573fb32f419a5db7bb63e1d6b36ce53abdb9",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro2027LuxuryWheels/b72545936d33641f8420058c27ba573fb32f419a5db7bb63e1d6b36ce53abdb9.glb"
+  },
+  {
+   "id": "TiguanLPro2027PilotWheels",
+   "title": "途观 L Pro · 2027 领航版轮毂",
+   "asset": "models/TiguanLPro2027PilotWheels.glb",
+   "size": 2387488,
+   "sha256": "7cf2bcf1b860aaf9e7381d88f57475ec362e917e26e9a7f1bb9633fac6e2d0cb",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro2027PilotWheels/7cf2bcf1b860aaf9e7381d88f57475ec362e917e26e9a7f1bb9633fac6e2d0cb.glb"
+  },
+  {
+   "id": "TiguanLPro2027BlackWheels",
+   "title": "途观 L Pro · 2027 酷黑运动套件轮毂",
+   "asset": "models/TiguanLPro2027BlackWheels.glb",
+   "size": 2387264,
+   "sha256": "bed8646d27dbf0a3e61576bbac2d8532bb3642e21757264b421352ecbf184382",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TiguanLPro2027BlackWheels/bed8646d27dbf0a3e61576bbac2d8532bb3642e21757264b421352ecbf184382.glb"
+  },
+  {
+   "id": "Viloran2026BusinessWheels",
+   "title": "威然 · 2026 商务版轮毂",
+   "asset": "models/Viloran2026BusinessWheels.glb",
+   "size": 1746500,
+   "sha256": "41a97da6d12183fc2105ab220e81699e4a9b4089964de52d4d43af22c1f9594c",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Viloran2026BusinessWheels/41a97da6d12183fc2105ab220e81699e4a9b4089964de52d4d43af22c1f9594c.glb"
+  },
+  {
+   "id": "Viloran2026YuexiangWheels",
+   "title": "威然 · 2026 越享版轮毂",
+   "asset": "models/Viloran2026YuexiangWheels.glb",
+   "size": 970944,
+   "sha256": "9b8e89bda7885e2bb971d75196029c82be045418ae9de519dcf9f70f95aeb7e6",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Viloran2026YuexiangWheels/9b8e89bda7885e2bb971d75196029c82be045418ae9de519dcf9f70f95aeb7e6.glb"
+  },
+  {
+   "id": "Viloran2026ZunguiWheels",
+   "title": "威然 · 2026 尊贵版轮毂",
+   "asset": "models/Viloran2026ZunguiWheels.glb",
+   "size": 1261616,
+   "sha256": "5e5ad74be22a5214454e9132bbd2c07e8690681261b000a09aa226630ace300a",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Viloran2026ZunguiWheels/5e5ad74be22a5214454e9132bbd2c07e8690681261b000a09aa226630ace300a.glb"
+  },
+  {
+   "id": "Viloran2026Option20Wheels",
+   "title": "威然 · 2026 · 20 吋原厂选装",
+   "asset": "models/Viloran2026Option20Wheels.glb",
+   "size": 968396,
+   "sha256": "70194dbf66bd7d671630eb75f15e4f8ee6becd4bdaac9ca7a65ed82c0c2b2afe",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Viloran2026Option20Wheels/70194dbf66bd7d671630eb75f15e4f8ee6becd4bdaac9ca7a65ed82c0c2b2afe.glb"
+  },
+  {
+   "id": "LamandoL2025HotWheels",
+   "title": "凌渡 L · 2025 潮辣版轮毂",
+   "asset": "models/LamandoL2025HotWheels.glb",
+   "size": 1073148,
+   "sha256": "3c931e586af90649ae23239be659a0e62a7f392fb9d412d885158f7083ec53f9",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoL2025HotWheels/3c931e586af90649ae23239be659a0e62a7f392fb9d412d885158f7083ec53f9.glb"
+  },
+  {
+   "id": "LamandoL2025CoolWheels",
+   "title": "凌渡 L · 2025 酷辣版轮毂",
+   "asset": "models/LamandoL2025CoolWheels.glb",
+   "size": 1187108,
+   "sha256": "92827785b99c64a3de9d770326103146136865796f669d0c270486e597bd7b0b",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/LamandoL2025CoolWheels/92827785b99c64a3de9d770326103146136865796f669d0c270486e597bd7b0b.glb"
+  },
+  {
+   "id": "Passat2025BusinessWheels",
+   "title": "帕萨特 · 2025 商务版轮毂",
+   "asset": "models/Passat2025BusinessWheels.glb",
+   "size": 1871064,
+   "sha256": "729ba6b9c99816e71779ba38738225c2b3aa533b7b8900d30ea52d6c1ded9e57",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Passat2025BusinessWheels/729ba6b9c99816e71779ba38738225c2b3aa533b7b8900d30ea52d6c1ded9e57.glb"
+  },
+  {
+   "id": "Passat2025EliteWheels",
+   "title": "帕萨特 · 2025 精英版轮毂",
+   "asset": "models/Passat2025EliteWheels.glb",
+   "size": 2660232,
+   "sha256": "0bfe1137d75930294350d10964896f3ff4492143712a92c4859d607d1a89f97d",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Passat2025EliteWheels/0bfe1137d75930294350d10964896f3ff4492143712a92c4859d607d1a89f97d.glb"
+  },
+  {
+   "id": "Passat2025Option17Wheels",
+   "title": "帕萨特 · 2025 17 吋原厂选装轮毂",
+   "asset": "models/Passat2025Option17Wheels.glb",
+   "size": 1889980,
+   "sha256": "79930b9a6fb8ec5dfae207712edf5161b07891bfb0e904e84d837d01696386c7",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/Passat2025Option17Wheels/79930b9a6fb8ec5dfae207712edf5161b07891bfb0e904e84d837d01696386c7.glb"
+  },
+  {
+   "id": "ID4X2022PureWheels",
+   "title": "ID.4 X · 2022 原厂 Pure 款",
+   "asset": "models/ID4X2022PureWheels.glb",
+   "size": 1822164,
+   "sha256": "218f19efca2deb30f8f3230aa26e4af8d8ecce8c8832cb3c067ea97e6408a91b",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4X2022PureWheels/218f19efca2deb30f8f3230aa26e4af8d8ecce8c8832cb3c067ea97e6408a91b.glb"
+  },
+  {
+   "id": "ID4X2022ProWheels",
+   "title": "ID.4 X · 2022 原厂 Pro 款",
+   "asset": "models/ID4X2022ProWheels.glb",
+   "size": 2245020,
+   "sha256": "16b55ba4ad5ef88c28891a0de9c3df9ed7b5203ad1341446c46390f416ef37f0",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4X2022ProWheels/16b55ba4ad5ef88c28891a0de9c3df9ed7b5203ad1341446c46390f416ef37f0.glb"
+  },
+  {
+   "id": "ID4X202221Wheels",
+   "title": "ID.4 X · 2022 · 21 吋原厂选装",
+   "asset": "models/ID4X202221Wheels.glb",
+   "size": 1957220,
+   "sha256": "f344ceb1c6de96629a7219030d9cb7162e7d8e1b58f5d19354b395c0a1d9c2ab",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/ID4X202221Wheels/f344ceb1c6de96629a7219030d9cb7162e7d8e1b58f5d19354b395c0a1d9c2ab.glb"
+  },
+  {
+   "id": "MagotanB9OfficialWheels",
+   "title": "迈腾 B9 · 国产 B9 官网展厅轮毂",
+   "asset": "models/MagotanB9OfficialWheels.glb",
+   "size": 2016892,
+   "sha256": "c1ac40d2d3f814bef2c465b6f03ec862861b86d555b3e7519d7c08bc79cf9507",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/MagotanB9OfficialWheels/c1ac40d2d3f814bef2c465b6f03ec862861b86d555b3e7519d7c08bc79cf9507.glb"
+  },
+  {
+   "id": "BBSRSGoldWheels",
+   "title": "通用改装 · 改装 · BBS RS · 20吋薄胎",
+   "asset": "models/BBSRSGoldWheels.glb",
+   "size": 3570904,
+   "sha256": "c6d5511560f5e8e2128b56e26a424027d6f9a3aca77aac8f476d020c12e11838",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/BBSRSGoldWheels/c6d5511560f5e8e2128b56e26a424027d6f9a3aca77aac8f476d020c12e11838.glb"
+  },
+  {
+   "id": "BBSLMGoldWheels",
+   "title": "通用改装 · 改装 · BBS LM · 20吋薄胎",
+   "asset": "models/BBSLMGoldWheels.glb",
+   "size": 9368096,
+   "sha256": "95348a2fc8b61be289dddd44a0171c8eb9ee3a920fc5333078f340ef2ed40056",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/BBSLMGoldWheels/95348a2fc8b61be289dddd44a0171c8eb9ee3a920fc5333078f340ef2ed40056.glb"
+  },
+  {
+   "id": "BBSCHRGraphiteWheels",
+   "title": "通用改装 · 改装 · BBS CH-R · 20吋薄胎",
+   "asset": "models/BBSCHRGraphiteWheels.glb",
+   "size": 3773200,
+   "sha256": "6abebb432c298af4bba160016beada20b72620630d33e4fad7ea1f69fd8c2e9a",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/BBSCHRGraphiteWheels/6abebb432c298af4bba160016beada20b72620630d33e4fad7ea1f69fd8c2e9a.glb"
+  },
+  {
+   "id": "RotiformBLQWheels",
+   "title": "通用改装 · 改装 · Rotiform BLQ · 20吋薄胎",
+   "asset": "models/RotiformBLQWheels.glb",
+   "size": 2069204,
+   "sha256": "7640e8a278b9e1e5682221c2c70e936ac9697fda5caf090eefd690256096c158",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/RotiformBLQWheels/7640e8a278b9e1e5682221c2c70e936ac9697fda5caf090eefd690256096c158.glb"
+  },
+  {
+   "id": "RaysTE37Wheels",
+   "title": "通用改装 · 改装 · RAYS TE37 · 20吋薄胎",
+   "asset": "models/RaysTE37Wheels.glb",
+   "size": 1224380,
+   "sha256": "b5bb11cd429978a2cf53d111f636634f898b45141815c82600131e4af1c3ef7e",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/RaysTE37Wheels/b5bb11cd429978a2cf53d111f636634f898b45141815c82600131e4af1c3ef7e.glb"
+  },
+  {
+   "id": "RaysTE37VMarkIIWheels",
+   "title": "通用改装 · 改装 · RAYS TE37V Mark II · 20吋薄胎",
+   "asset": "models/RaysTE37VMarkIIWheels.glb",
+   "size": 3005216,
+   "sha256": "ac394c266bcd3badf6e9498a2fefa46b894f81f640c33feb821cc0b521e43ee5",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/RaysTE37VMarkIIWheels/ac394c266bcd3badf6e9498a2fefa46b894f81f640c33feb821cc0b521e43ee5.glb"
+  },
+  {
+   "id": "BBSFIRWheels",
+   "title": "通用改装 · 改装 · BBS FI-R · 20吋薄胎",
+   "asset": "models/BBSFIRWheels.glb",
+   "size": 947372,
+   "sha256": "12c626de82e7960b0e8acb8ae33fe4ea35d5a0add92927449921e49fb49eadb4",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/BBSFIRWheels/12c626de82e7960b0e8acb8ae33fe4ea35d5a0add92927449921e49fb49eadb4.glb"
+  },
+  {
+   "id": "BBSE52Wheels",
+   "title": "通用改装 · 改装 · BBS E52 · 20吋薄胎",
+   "asset": "models/BBSE52Wheels.glb",
+   "size": 20701660,
+   "sha256": "984a32993a6cd4152f4de6439db91234d3e3e9ef200bfc1e423d188e69121f6d",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/BBSE52Wheels/984a32993a6cd4152f4de6439db91234d3e3e9ef200bfc1e423d188e69121f6d.glb"
+  },
+  {
+   "id": "BBSTurbofanWheels",
+   "title": "通用改装 · 改装 · BBS Turbofan · 20吋薄胎",
+   "asset": "models/BBSTurbofanWheels.glb",
+   "size": 10266144,
+   "sha256": "84684241a06bf90f93dda11f50bee2eeba7e2032d41fe810ac7b68b988340076",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/BBSTurbofanWheels/84684241a06bf90f93dda11f50bee2eeba7e2032d41fe810ac7b68b988340076.glb"
+  },
+  {
+   "id": "RotiformAerodiscWheels",
+   "title": "通用改装 · 改装 · Rotiform Aerodisc · 20吋薄胎",
+   "asset": "models/RotiformAerodiscWheels.glb",
+   "size": 12953528,
+   "sha256": "8a14d9c403d707e48deaabc58b632a9944fb1fb9ea658a562e3081129611ed59",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/RotiformAerodiscWheels/8a14d9c403d707e48deaabc58b632a9944fb1fb9ea658a562e3081129611ed59.glb"
+  },
+  {
+   "id": "RotiformKPSWheels",
+   "title": "通用改装 · 改装 · Rotiform KPS · 20吋薄胎",
+   "asset": "models/RotiformKPSWheels.glb",
+   "size": 21596144,
+   "sha256": "fdbf915567693adaab50283dbb5d4866c566151218bb81d6d39ec3586e5a21bc",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/RotiformKPSWheels/fdbf915567693adaab50283dbb5d4866c566151218bb81d6d39ec3586e5a21bc.glb"
+  },
+  {
+   "id": "RotiformCCVWheels",
+   "title": "通用改装 · 改装 · Rotiform CCV · 20吋薄胎",
+   "asset": "models/RotiformCCVWheels.glb",
+   "size": 8463980,
+   "sha256": "1a7534c6eb06558276bc09249af4138f2c39cff91f74b118a31c6459a7e2d332",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/RotiformCCVWheels/1a7534c6eb06558276bc09249af4138f2c39cff91f74b118a31c6459a7e2d332.glb"
+  },
+  {
+   "id": "HREFF04Wheels",
+   "title": "通用改装 · 改装 · HRE FF04 · 20吋薄胎",
+   "asset": "models/HREFF04Wheels.glb",
+   "size": 7429412,
+   "sha256": "d02d54935cbb9c054afdf2b5e50c679885876fe4af0763d971f96fa797186d06",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/HREFF04Wheels/d02d54935cbb9c054afdf2b5e50c679885876fe4af0763d971f96fa797186d06.glb"
+  },
+  {
+   "id": "HREP200Wheels",
+   "title": "通用改装 · 改装 · HRE P200 · 20吋薄胎",
+   "asset": "models/HREP200Wheels.glb",
+   "size": 19667328,
+   "sha256": "3e4467d478e3f367eb50ad5992689bdad2957b51b450f4259ef68b0eb8904e34",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/HREP200Wheels/3e4467d478e3f367eb50ad5992689bdad2957b51b450f4259ef68b0eb8904e34.glb"
+  },
+  {
+   "id": "HRE522MWheels",
+   "title": "通用改装 · 改装 · HRE 522M · 20吋薄胎",
+   "asset": "models/HRE522MWheels.glb",
+   "size": 4542492,
+   "sha256": "5811435ffdf9f2cc615d027aefda839e9bc6f32168447efa43b0c44655ab095f",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/HRE522MWheels/5811435ffdf9f2cc615d027aefda839e9bc6f32168447efa43b0c44655ab095f.glb"
+  },
+  {
+   "id": "AudiMultiSpokeWheels",
+   "title": "通用改装 · 改装 · 奥迪多辐 · 20吋薄胎",
+   "asset": "models/AudiMultiSpokeWheels.glb",
+   "size": 1143604,
+   "sha256": "b792e950d2155cbc98eccbddb8898446f42c85fee1eb8b7f846e6347a0e09ac4",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/AudiMultiSpokeWheels/b792e950d2155cbc98eccbddb8898446f42c85fee1eb8b7f846e6347a0e09ac4.glb"
+  },
+  {
+   "id": "AudiTTFiveSpokeWheels",
+   "title": "通用改装 · 改装 · 奥迪 TT 五辐 · 20吋薄胎",
+   "asset": "models/AudiTTFiveSpokeWheels.glb",
+   "size": 3874236,
+   "sha256": "82b8a430a91f030b2afbeaa0b2a519e135ab31b65ff463d6238d99085bb91ba7",
+   "kind": "wheel",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/AudiTTFiveSpokeWheels/82b8a430a91f030b2afbeaa0b2a519e135ab31b65ff463d6238d99085bb91ba7.glb"
+  },
+  {
+   "id": "SpatialScene-f1PaddockPit",
+   "title": "SpatialScene-f1PaddockPit",
+   "asset": "scenes/SpatialScene-f1PaddockPit.glb",
+   "size": 50126972,
+   "sha256": "5011349dbbd721cda360eb6c415422d3fc80b4b879d9143851b4557cf7d14aa9",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-f1PaddockPit/5011349dbbd721cda360eb6c415422d3fc80b4b879d9143851b4557cf7d14aa9.glb"
+  },
+  {
+   "id": "SpatialScene-f1RedPit",
+   "title": "SpatialScene-f1RedPit",
+   "asset": "scenes/SpatialScene-f1RedPit.glb",
+   "size": 27844380,
+   "sha256": "117acc2e69bb1deeaf0d017c27ac075cea727507922e0f4b228fd4385f0b4e89",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-f1RedPit/117acc2e69bb1deeaf0d017c27ac075cea727507922e0f4b228fd4385f0b4e89.glb"
+  },
+  {
+   "id": "SpatialScene-f1SilverPit",
+   "title": "SpatialScene-f1SilverPit",
+   "asset": "scenes/SpatialScene-f1SilverPit.glb",
+   "size": 38371120,
+   "sha256": "e57df40fccac4c0c6fbac056d915d46bf905d603133cde11308ccaa15ed416fd",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-f1SilverPit/e57df40fccac4c0c6fbac056d915d46bf905d603133cde11308ccaa15ed416fd.glb"
+  },
+  {
+   "id": "SpatialScene-gtaCustoms",
+   "title": "SpatialScene-gtaCustoms",
+   "asset": "scenes/SpatialScene-gtaCustoms.glb",
+   "size": 30872324,
+   "sha256": "7a7c3d0222542bbe44ef839fa447d3b972afdd21e99bd67f1a7e66b01e1eb652",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-gtaCustoms/7a7c3d0222542bbe44ef839fa447d3b972afdd21e99bd67f1a7e66b01e1eb652.glb"
+  },
+  {
+   "id": "SpatialScene-gtaVespucci",
+   "title": "SpatialScene-gtaVespucci",
+   "asset": "scenes/SpatialScene-gtaVespucci.glb",
+   "size": 59130332,
+   "sha256": "0c43106b3a761987b5d584532f418c2f9050d7e8dbbfef090bc99990a986372a",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-gtaVespucci/0c43106b3a761987b5d584532f418c2f9050d7e8dbbfef090bc99990a986372a.glb"
+  },
+  {
+   "id": "SpatialScene-gtaVinewood",
+   "title": "SpatialScene-gtaVinewood",
+   "asset": "scenes/SpatialScene-gtaVinewood.glb",
+   "size": 39945624,
+   "sha256": "7ac502c7db51891c4409f59d67fcddf0ef6f17fc84e90ccf10e5b42850a7f1e1",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-gtaVinewood/7ac502c7db51891c4409f59d67fcddf0ef6f17fc84e90ccf10e5b42850a7f1e1.glb"
+  },
+  {
+   "id": "SpatialScene-horizonBaja",
+   "title": "SpatialScene-horizonBaja",
+   "asset": "scenes/SpatialScene-horizonBaja.glb",
+   "size": 38766536,
+   "sha256": "5596df325d6c4e9d996dbe7c43960fee476f702ef203977c513bdee582f76214",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-horizonBaja/5596df325d6c4e9d996dbe7c43960fee476f702ef203977c513bdee582f76214.glb"
+  },
+  {
+   "id": "SpatialScene-horizonCoast",
+   "title": "SpatialScene-horizonCoast",
+   "asset": "scenes/SpatialScene-horizonCoast.glb",
+   "size": 112022836,
+   "sha256": "b531f863ed40d913e19fffe8f76f99bfdab76e5dc854d4402c246907c64d68dd",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-horizonCoast/b531f863ed40d913e19fffe8f76f99bfdab76e5dc854d4402c246907c64d68dd.glb"
+  },
+  {
+   "id": "SpatialScene-horizonGuanajuato",
+   "title": "SpatialScene-horizonGuanajuato",
+   "asset": "scenes/SpatialScene-horizonGuanajuato.glb",
+   "size": 97913028,
+   "sha256": "0d994341ba6cea7eaa5373c1ffefe156f2b4c8cf556ead143887f40e15cd9f38",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-horizonGuanajuato/0d994341ba6cea7eaa5373c1ffefe156f2b4c8cf556ead143887f40e15cd9f38.glb"
+  },
+  {
+   "id": "SpatialScene-nfsNeonGarage",
+   "title": "SpatialScene-nfsNeonGarage",
+   "asset": "scenes/SpatialScene-nfsNeonGarage.glb",
+   "size": 41646860,
+   "sha256": "a42d46d8e6b71a11f4a7570b8a03e2eff793d00cf2f5f09f7adb5ff4c747da0d",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-nfsNeonGarage/a42d46d8e6b71a11f4a7570b8a03e2eff793d00cf2f5f09f7adb5ff4c747da0d.glb"
+  },
+  {
+   "id": "SpatialScene-nfsUnboundGarage",
+   "title": "SpatialScene-nfsUnboundGarage",
+   "asset": "scenes/SpatialScene-nfsUnboundGarage.glb",
+   "size": 59895912,
+   "sha256": "2d40528f02d0d3b7072d55da636864dac981152d748355f3496df7a2bcc00d72",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-nfsUnboundGarage/2d40528f02d0d3b7072d55da636864dac981152d748355f3496df7a2bcc00d72.glb"
+  },
+  {
+   "id": "SpatialScene-nfsUndergroundGarage",
+   "title": "SpatialScene-nfsUndergroundGarage",
+   "asset": "scenes/SpatialScene-nfsUndergroundGarage.glb",
+   "size": 34575692,
+   "sha256": "0ded4d69c4acee4b7b4ad2d18a390e134f30e13132680ac84ca6fbf8b4fb1521",
+   "kind": "scene",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SpatialScene-nfsUndergroundGarage/0ded4d69c4acee4b7b4ad2d18a390e134f30e13132680ac84ca6fbf8b4fb1521.glb"
+  },
+  {
+   "id": "SagitarL2026Exterior",
+   "title": "速腾 L",
+   "asset": "exteriors/SagitarL2026Exterior.zip",
+   "size": 8682171,
+   "sha256": "8a4b195fc126963ab8527a66e188f892b5d69e6f1732a83e0beb6c0ccff71f20",
+   "kind": "exterior",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/SagitarL2026Exterior/8a4b195fc126963ab8527a66e188f892b5d69e6f1732a83e0beb6c0ccff71f20.zip"
+  },
+  {
+   "id": "TayronLPHEVProExterior",
+   "title": "探岳 L PHEV PRO",
+   "asset": "exteriors/TayronLPHEVProExterior.zip",
+   "size": 11632294,
+   "sha256": "75f1f4c7e5f0305160a36f82601c008ac43127fd4046d6e1609580d6238fef00",
+   "kind": "exterior",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TayronLPHEVProExterior/75f1f4c7e5f0305160a36f82601c008ac43127fd4046d6e1609580d6238fef00.zip"
+  },
+  {
+   "id": "TayronLPHEVPrimeExterior",
+   "title": "探岳 L PHEV PRIME",
+   "asset": "exteriors/TayronLPHEVPrimeExterior.zip",
+   "size": 10873319,
+   "sha256": "7b82fa3a331f466b0c094005fe011a0ebf839d2955d955790fd3df2b7dcf272e",
+   "kind": "exterior",
+   "url": "https://pub-ad1d1c2ff651432085c50cb0ed0667db.r2.dev/models/android/TayronLPHEVPrimeExterior/7b82fa3a331f466b0c094005fe011a0ebf839d2955d955790fd3df2b7dcf272e.zip"
+  }
+ ]
+}
