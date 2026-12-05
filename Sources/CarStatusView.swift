@@ -108,6 +108,7 @@ struct CarStatusView: View {
 
                 bodyShell(bodyW: bodyW, bodyH: bodyH)
                 lamps(bodyW: bodyW, bodyH: bodyH)
+                tailLamps(bodyW: bodyW, bodyH: bodyH)
                 lockBadge()
             }
             .frame(width: w, height: h)
@@ -135,6 +136,16 @@ struct CarStatusView: View {
                     RoundedRectangle(cornerRadius: 32, style: .continuous)
                         .stroke(Color.white.opacity(0.09), lineWidth: 1)
                 )
+
+            // 引擎盖：车头那段单独描一圈，一眼分得清哪头是前
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Color.white.opacity(0.035))
+                .frame(width: bodyW * 0.82, height: bodyH * 0.15)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                )
+                .offset(y: -bodyH * 0.365)
 
             // 前挡 + 后挡 + 车顶
             VStack(spacing: bodyH * 0.03) {
@@ -236,7 +247,7 @@ struct CarStatusView: View {
             .offset(x: left ? -(w * 0.5 + w * 0.035) : (w * 0.5 + w * 0.035),
                     y: nearTop ? -h * 0.155 : h * 0.155)
             .rotationEffect(.degrees(open ? (left ? -62 : 62) : 0),
-                            anchor: nearTop ? .top : .bottom)
+                            anchor: .top)
             .animation(.spring(response: 0.55, dampingFraction: 0.72), value: open)
     }
 
@@ -260,20 +271,38 @@ struct CarStatusView: View {
             .offset(x: x * (bodyW * 0.5 + bodyW * 0.015), y: y * bodyH * 0.27)
     }
 
+    /// 前灯（暖白，车头）
     private func lamps(bodyW: CGFloat, bodyH: CGFloat) -> some View {
-        HStack(spacing: bodyW * 0.42) {
+        HStack(spacing: bodyW * 0.40) {
             lamp
             lamp
         }
-        .offset(y: -bodyH * 0.40)
+        .offset(y: -bodyH * 0.425)
     }
 
     private var lamp: some View {
         Capsule()
-            .fill(Color(red: 1.0, green: 0.96, blue: 0.86).opacity(beam ? 0.95 : 0.22))
-            .frame(width: 20, height: 7)
-            .shadow(color: Color(red: 1.0, green: 0.94, blue: 0.78).opacity(beam ? 0.75 : 0),
-                    radius: beam ? 10 : 0)
+            .fill(Color(red: 1.0, green: 0.96, blue: 0.86).opacity(beam ? 0.98 : 0.55))
+            .frame(width: 26, height: 8)
+            .shadow(color: Color(red: 1.0, green: 0.94, blue: 0.78).opacity(beam ? 0.85 : 0.25),
+                    radius: beam ? 12 : 4)
+    }
+
+    /// 尾灯（红，车尾）。前后灯颜色不同，方向就不会看错
+    private func tailLamps(bodyW: CGFloat, bodyH: CGFloat) -> some View {
+        HStack(spacing: bodyW * 0.44) {
+            tailLamp
+            tailLamp
+        }
+        .offset(y: bodyH * 0.425)
+    }
+
+    private var tailLamp: some View {
+        Capsule()
+            .fill(Color(red: 0.96, green: 0.24, blue: 0.22).opacity(beam ? 0.95 : 0.55))
+            .frame(width: 22, height: 7)
+            .shadow(color: Color(red: 1.0, green: 0.22, blue: 0.18).opacity(beam ? 0.8 : 0.28),
+                    radius: beam ? 10 : 4)
     }
 
     private func lockBadge() -> some View {

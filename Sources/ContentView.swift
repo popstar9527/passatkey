@@ -520,6 +520,7 @@ struct RootView: View {
                 .rotationEffect(.degrees(90))
                 .frame(height: 158)
                 .padding(.top, 8)
+                .padding(.bottom, 28)
 
         }
         .background(
@@ -542,14 +543,16 @@ struct RootView: View {
             .buttonStyle(.plain)
             .padding(10)
         }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .bottom) {
             Text(doorsLine)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundColor(.white.opacity(0.62))
-                .padding(.horizontal, 9)
+                .foregroundColor(.white.opacity(0.70))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(.ultraThinMaterial, in: Capsule())
-                .padding(10)
+                .padding(.bottom, 8)
         }
     }
 

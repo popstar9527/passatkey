@@ -109,9 +109,6 @@ struct SettingsView: View {
                         HStack {
                             Label("高级设置", systemImage: "slider.horizontal.3")
                             Spacer()
-                            Text(showAdvanced ? "已展开" : "连点三次")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
                             Image(systemName: showAdvanced ? "chevron.up" : "chevron.down")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
