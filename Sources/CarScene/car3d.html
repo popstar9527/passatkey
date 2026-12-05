@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>车辆状态</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: transparent; overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #host { position: absolute; inset: 0; }
+  #host canvas {
+    display: block; width: 100% !important; height: 100% !important;
+    touch-action: none; outline: none;
+  }
+  #fail {
+    position: absolute; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    color: rgba(255,255,255,.55); font: 12px -apple-system, system-ui;
+  }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<div id="fail">3D 车模没起来，下拉刷新车况试试</div>
+<script src="three.min.js"></script>
+<script src="vehicle-scene.js"></script>
+<script>
+(function () {
+  var scene = null;
+  var state = {};
+  var booted = false;
+
+  function fail() {
+    document.getElementById('fail').style.display = 'flex';
+  }
+
+  function applyState() {
+    if (!scene) return;
+    var payload = {};
+    for (var key in state) {
+      payload[key] = { active: state[key] === true };
+    }
+    try { scene.update(payload, { isDark: true }); } catch (e) {}
+  }
+
+  function boot() {
+    if (booted) return;
+    if (!window.THREE || !window.VehicleScene) return;
+    booted = true;
+    try {
+      scene = VehicleScene.create({
+        host: document.getElementById('host'),
+        onPart: function (id) {
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.carPart) {
+            window.webkit.messageHandlers.carPart.postMessage(id);
+          }
+        },
+        onFailure: fail
+      });
+    } catch (e) {
+      fail();
+      return;
+    }
+    if (!scene) { fail(); return; }
+    try { scene.reset(); } catch (e) {}
+    applyState();
+  }
+
+  // Swift 侧调这两个。__setCar 收 { doorKey: true/false }
+  window.__setCar = function (next) {
+    state = next || {};
+    applyState();
+  };
+  // 视角：front / rear / left / right / top
+  window.__carView = function (name) {
+    if (scene) { try { scene.view(name); } catch (e) {} }
+  };
+
+  window.addEventListener('load', boot);
+  if (document.readyState === 'complete') boot();
+  setTimeout(boot, 120);
+})();
+</script>
+</body>
+</html>
