@@ -14,7 +14,8 @@ struct NokeyCredential: Codable, Equatable {
     var accessToken: String = ""
     var ticket: String = ""
     var userId: String = ""
-    var deviceId: String = "217C827593D44F188ECE25766417E59B"
+    /// 不再硬编码：默认取本机随机生成的设备号。已登录设备从凭据里读回原值，不受影响。
+    var deviceId: String = DeviceIdentity.nokey
     var refreshToken: String = ""
     /// 令牌到期的绝对时间（毫秒）
     var tokenExpireAt: Double = 0

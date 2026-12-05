@@ -32,14 +32,15 @@ struct SignStatus {
 final class MosClient {
     static let shared = MosClient()
 
-    /// 官方 App 的 Did 结构：VW_APP_平台_设备标识_系统版本_App版本
-    static let did = "VW_APP_iPhone_c797d1958642499cb904d87d6581736d_27.2_5.2.2"
-    static let deviceId = "20B6895DAA44463B9800D824146B2C7E"
+    /// 官方 App 的 Did 结构：VW_APP_平台_设备标识_系统版本_App版本。
+    /// 设备标识改成运行时生成，仓库里不再留真实设备指纹。
+    static var did: String { "VW_APP_iPhone_\(DeviceIdentity.mos)_27.2_5.2.2" }
+    static let deviceId = DeviceIdentity.mos
     static let userAgent = "MosProject_Live/5.2.2 (com.svw.sc.mos; build:3; iOS 27.2.0) Alamofire/4.2.2"
     static let mosBase = "https://api.mos.csvw.com/mos/security/api"
     static let nokeyBase = "https://appserver.nokeeu.com/api"
     static let nokeyAppId = "csvw6sebm21zkzx2"
-    static let nokeyDeviceId = "217C827593D44F188ECE25766417E59B"
+    static let nokeyDeviceId = DeviceIdentity.nokey
 
     private func headers(token: String? = nil) -> [String: String] {
         var h: [String: String] = [
