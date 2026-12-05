@@ -48,6 +48,8 @@ struct RootView: View {
     /// 刚发完指令的这十几秒里，别让回读把按钮翻回去。
     /// 远程启动要好几秒车才着火，2 秒就回读必然是熄火，按钮就会自己灭。
     @State private var holdUntil: Date?
+    /// 温度加减正在发哪一颗：plus / minus
+    @State private var tempBusy: String?
     /// 每次查到车况就把原始字节记一条，攒几条一比就能标定位序
     @State private var samples: [String] = []
     /// 车辆位置（走 /key/a/v1/vehicle/map/position）
@@ -766,7 +768,12 @@ struct RootView: View {
                 quickCell("快速制热", symbol: "flame", cool: false, index: 1)
                 findCell()
             }
-            .padding(12)
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+
+            tempRow
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         .overlay(alignment: .bottomLeading) {
@@ -779,6 +786,58 @@ struct RootView: View {
                     .padding(.bottom, 4)
             }
         }
+    }
+
+    /// 温度一条：左边是车端回读的设定值，右边减 / 加各半度。
+    /// 实测编码 commandValue = base64([0x07, 0x01, 温度×2])：
+    ///   15℃ → 07 01 1E → BwEe；22℃ → 07 01 2C → BwEs；24℃ → 07 01 30 → BwEw；30℃ → 07 01 3C → BwE8
+    /// 发完车端 im[10]/im[11] 回来的就是同一个值，所以不用猜。
+    private var tempRow: some View {
+        let t = acSetTemp ?? 22
+        let idling = busy != nil || quickTask != nil || tempBusy != nil
+        return HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: climateOn == true ? "thermometer.medium" : "thermometer.low")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(climateOn == true ? .accentColor : .secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("设定温度").font(.system(size: 10)).foregroundColor(.secondary)
+                    Text(String(format: "%.1f℃", t))
+                        .font(.system(size: 19, weight: .semibold, design: .rounded))
+                        .foregroundColor(acSetTemp == nil ? .secondary : .primary)
+                }
+            }
+            Spacer(minLength: 4)
+            tempButton("minus", busy: tempBusy == "minus",
+                       enabled: !idling && t > 16.0) { setTemp(t - 0.5) }
+            tempButton("plus", busy: tempBusy == "plus",
+                       enabled: !idling && t < 30.0) { setTemp(t + 0.5) }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func tempButton(_ symbol: String, busy: Bool, enabled: Bool,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Group {
+                if busy {
+                    ProgressView().scaleEffect(0.6)
+                } else {
+                    Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
+                }
+            }
+            .frame(width: 46, height: 34)
+            .background(
+                Capsule().fill(enabled
+                               ? Color.accentColor.opacity(0.15)
+                               : Color.gray.opacity(0.10))
+            )
+            .foregroundColor(enabled ? .accentColor : .secondary)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
     }
 
     /// 锁车那颗胶囊，解锁蓝、上锁深灰
@@ -1740,6 +1799,81 @@ struct RootView: View {
         await MainActor.run { refreshState(silent: true) }
     }
 
+    /// 调温度。指令名固定 regularTemperature，值就是 base64([0x07, 0x01, 温度×2])。
+    private func setTemp(_ value: Double) {
+        Haptics.tap()
+        guard tempBusy == nil, busy == nil, quickTask == nil else { return }
+        let cred = nokey.credential
+        guard cred.canControl else {
+            lastError = "还没登录，先登录一次再调温度"
+            showLogin = true
+            return
+        }
+        let target = min(30.0, max(16.0, value))
+        let raw = UInt8(max(0, min(255, Int((target * 2).rounded()))))
+        let code = Data([0x07, 0x01, raw]).base64EncodedString()
+        tempBusy = target > (acSetTemp ?? 22) ? "plus" : "minus"
+        Task {
+            do {
+                var reply = try await NokeyClient.shared.remoteCmdRaw(cred, name: "regularTemperature", value: code)
+                if !reply.ok, NokeyClient.isAuthExpired(code: reply.code, message: reply.message),
+                   let fresh = try? await NokeyClient.shared.renew(cred) {
+                    await MainActor.run { nokey.credential = fresh }
+                    reply = try await NokeyClient.shared.remoteCmdRaw(fresh, name: "regularTemperature", value: code)
+                }
+                let r = reply
+                await MainActor.run {
+                    tempBusy = nil
+                    if r.ok {
+                        lastError = nil
+                        acSetTemp = target
+                        Haptics.success()
+                        holdUntil = Date().addingTimeInterval(8)
+                    } else {
+                        lastError = "调温失败 · \(r.code) \(r.message)"
+                        Haptics.failure()
+                    }
+                }
+                push(ApiResult(title: "空调温度", status: r.code,
+                               body: r.ok ? "已发 \(String(format: "%.1f", target))℃"
+                                          : "\(r.code) · \(r.message)"))
+                if r.ok { await confirmTemp(target) }
+            } catch {
+                await MainActor.run {
+                    tempBusy = nil
+                    lastError = "调温失败 · \(error.localizedDescription)"
+                    Haptics.failure()
+                }
+                push(ApiResult(title: "空调温度", status: 998, body: error.localizedDescription))
+            }
+        }
+    }
+
+    /// 调完温照样读真值：3 秒一轮，最多 24 秒，读到 im[10] 等于目标就收工
+    private func confirmTemp(_ target: Double) async {
+        let cred = nokey.credential
+        for _ in 0..<8 {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard let pair = try? await NokeyClient.shared.vehicleStateRenewing(cred) else { continue }
+            let im = readIM(pair.0.raw)
+            await MainActor.run {
+                applyWindows(im.windowMask)
+                applyDoors(im.doorMask)
+            }
+            if let v = im.acLeftTemp, abs(v - target) < 0.01 {
+                await MainActor.run {
+                    holdUntil = nil
+                    acSetTemp = v
+                    if let e = im.engineOn { engineOn = e }
+                    if let a = im.acOn { climateOn = a }
+                    if let q = im.quickClimate { quickClimateOn = q }
+                    if let lk = im.locked { status.locked = lk }
+                }
+                return
+            }
+        }
+    }
+
     /// 后台那一趟存下来的最后一次车况，先把界面摆上，
     /// 等真正的请求回来再覆盖。切回前台不至于先盯几秒空卡片。
     private func applyCachedState() {
@@ -1782,7 +1916,7 @@ struct RootView: View {
     ///   [8] & 0x03   引擎：0x00 熄火 / 0x02 远程启动运转（不是 0x03！按 ==0x03 判会把启动读成熄火）
     ///   [8] & 0x3C   四个车窗，开窗指令发完实测 0x3C（四扇全开），关窗回 0x00
     ///   [8] & 0x40   尾门开
-    ///   [9] & 0x40   空调开着（实测 0x47 / 0x67 / 0x77 都带这一位）
+    ///   [9] & 0x70   空调开着（实测 0x37 设过温度 / 0x47 制热 / 0x67 / 0x77 全是开，只有 0x07 是关）
     ///   [9] & 0x20   A/C 压缩机瞬态，制冷才亮，过一会儿自己掉，不能当开关判据
     ///   [10] [11]    左/右设定温度 x0.5；0x1e=15℃ 打到最低，0x47=35.5℃ 打到最高
     ///   [12]         0x08 空调关 / 0x07 空调开
@@ -1817,9 +1951,10 @@ struct RootView: View {
         out.windowMask = Int((b[8] & 0x3C) >> 2)
         out.doorMask = Int(b[7] & 0x0F)
         out.trunkOpen = (b[8] & 0x40) != 0
-        // 空调判据只认 0x40：0x20 是压缩机瞬态，制热压根不亮，制冷也会自己掉
-        out.acOn = (b[9] & 0x40) != 0
-        out.quickClimate = (b[9] & 0x40) != 0
+        // 空调判据要认 0x70 整片：实测 0x37（设过温度）/ 0x47（制热）/ 0x67 / 0x77 都是开着，
+        // 只有 0x07 是全关。只认 0x40 会在「刚设完温度」时误判成关。
+        out.acOn = (b[9] & 0x70) != 0
+        out.quickClimate = (b[9] & 0x70) != 0
         if b[10] > 0 { out.acLeftTemp = Double(b[10]) * 0.5 }
         if b[11] > 0 { out.acRightTemp = Double(b[11]) * 0.5 }
         return out
