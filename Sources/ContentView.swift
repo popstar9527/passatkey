@@ -318,6 +318,7 @@ struct RootView: View {
                 }
 
                 controlCard
+                climateCard
                 shareCard
                 if !compact {
                     placeCards
@@ -757,23 +758,11 @@ struct RootView: View {
                 openOnlyCell("尾门", isOpen: trunkOpen, symbol: "shippingbox", action: .trunkOpen)
                 switchCell("引擎", isOn: engineOn, symbol: "engine.combustion",
                            turnOn: .engineOn, turnOff: .engineOff)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
-
-            HStack(spacing: 10) {
-                switchCell("空调", isOn: climateOn, symbol: "snowflake",
-                           turnOn: .climateOn, turnOff: .climateOff)
-                quickCell("快速制冷", symbol: "thermometer.snowflake", cool: true, index: 0)
-                quickCell("快速制热", symbol: "flame", cool: false, index: 1)
                 findCell()
             }
             .padding(.horizontal, 12)
             .padding(.top, 12)
-
-            tempRow
-                .padding(.horizontal, 12)
-                .padding(.vertical, 12)
+            .padding(.bottom, 14)
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         .overlay(alignment: .bottomLeading) {
@@ -788,34 +777,125 @@ struct RootView: View {
         }
     }
 
-    /// 温度一条：左边是车端回读的设定值，右边减 / 加各半度。
+    // MARK: - 空调设置卡片
+
+    /// 空调这一摊单独一张卡：总开关、快速制冷、快速制热、设定温度 + 加减、AC 开关。
+    /// 灯全按车端回读走：`im[9] & 0x70` 判空调开，`im[10]` 判设定温度。
+    private var climateCard: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle().fill((climateOn == true ? Color.accentColor : Color.gray).opacity(0.15))
+                        .frame(width: 34, height: 34)
+                    Image(systemName: "snowflake")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(climateOn == true ? .accentColor : .secondary)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("空调设置").font(.headline)
+                    Text(climateHeadline)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                if let t = acSetTemp, climateOn == true {
+                    Text(String(format: "设定 %.1f℃", t))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundColor(.accentColor)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                }
+            }
+            .padding(16)
+
+            Divider().padding(.horizontal, 16).opacity(0.4)
+
+            HStack(spacing: 10) {
+                switchCell("空调", isOn: climateOn, symbol: "snowflake",
+                           turnOn: .climateOn, turnOff: .climateOff)
+                quickCell("快速制冷", symbol: "thermometer.snowflake", cool: true, index: 0)
+                quickCell("快速制热", symbol: "flame", cool: false, index: 1)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+
+            tempRow
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
+        }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    /// 卡片抬头那句话，只说车端帧里读得到的东西
+    private var climateHeadline: String {
+        if climateOn == nil { return "先刷新一次车况" }
+        if climateOn != true { return "已关闭" }
+        if quickClimateOn == true {
+            return (acSetTemp ?? 22) >= 29.5 ? "快速制热中" : "快速制冷中"
+        }
+        return "运行中"
+    }
+
+    /// 温度一条：AC 开关 + 车端回读的设定值 + 减 / 加各半度。
     /// 实测编码 commandValue = base64([0x07, 0x01, 温度×2])：
     ///   15℃ → 07 01 1E → BwEe；22℃ → 07 01 2C → BwEs；24℃ → 07 01 30 → BwEw；30℃ → 07 01 3C → BwE8
     /// 发完车端 im[10]/im[11] 回来的就是同一个值，所以不用猜。
     private var tempRow: some View {
         let t = acSetTemp ?? 22
         let idling = busy != nil || quickTask != nil || tempBusy != nil
-        return HStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: climateOn == true ? "thermometer.medium" : "thermometer.low")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(climateOn == true ? .accentColor : .secondary)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("设定温度").font(.system(size: 10)).foregroundColor(.secondary)
-                    Text(String(format: "%.1f℃", t))
-                        .font(.system(size: 19, weight: .semibold, design: .rounded))
-                        .foregroundColor(acSetTemp == nil ? .secondary : .primary)
-                }
+        return HStack(spacing: 9) {
+            acChip(idling: idling)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("设定温度").font(.system(size: 9)).foregroundColor(.secondary)
+                Text(String(format: "%.1f℃", t))
+                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                    .foregroundColor(acSetTemp == nil ? .secondary : .primary)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
             tempButton("minus", busy: tempBusy == "minus",
                        enabled: !idling && t > 16.0) { setTemp(t - 0.5) }
             tempButton("plus", busy: tempBusy == "plus",
                        enabled: !idling && t < 30.0) { setTemp(t + 0.5) }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    /// 温度行里的 AC 开关：跟上面那颗「空调」是同一条指令、同一个状态，
+    /// 协议里没有独立的压缩机指令（官方也只发 openAirConditioner / closeAirConditioner），
+    /// 所以这里不做两套状态，只是把开关搬到温度旁边，调温度时顺手能开关。
+    private func acChip(idling: Bool) -> some View {
+        let on = climateOn == true
+        let running = busy == .climateOn || busy == .climateOff
+        return Button {
+            fire(on ? .climateOff : .climateOn)
+        } label: {
+            VStack(spacing: 0) {
+                Group {
+                    if running {
+                        ProgressView().scaleEffect(0.55)
+                    } else {
+                        Text("AC").font(.system(size: 13, weight: .heavy, design: .rounded))
+                    }
+                }
+                .frame(height: 17)
+                Text(on ? "开" : "关")
+                    .font(.system(size: 8, weight: .semibold, design: .rounded))
+                    .opacity(0.85)
+            }
+            .foregroundColor(on ? .white : .secondary)
+            .frame(width: 44, height: 38)
+            .background(
+                RoundedRectangle(cornerRadius: 11)
+                    .fill(on ? Color.accentColor : Color.gray.opacity(0.15))
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(idling || !nokey.credential.canControl)
+        .opacity(nokey.credential.canControl ? 1 : 0.45)
     }
 
     private func tempButton(_ symbol: String, busy: Bool, enabled: Bool,
